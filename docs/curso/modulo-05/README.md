@@ -13,7 +13,7 @@ tags:
 Postgres, com os mesmos casos de teste da [aula 3.3](../modulo-03/03-3-async-e-teste-do-servidor.md).
 **Onde vive o código:** `sandbox/modulo-05/` na aula 5.1 e, a partir da 5.2, `apps/api/`, a
 aplicação Rails de verdade.
-**Status:** em andamento — [aula 5.5](05-5-migration-e-activerecord.md) concluída em 28/11/2026; a 5.6 ainda não foi passada.
+**Status:** em andamento — [aula 5.6](05-6-post-e-validacao.md) passada em 28/11/2026.
 
 ## Por que começar pelo Rack
 
@@ -49,7 +49,7 @@ mostrarem.
 | 5.3 | [Rotas, controllers e JSON: a API da 5.1 dentro do Rails](05-3-rotas-e-controllers.md) | concluída |
 | 5.4 | [SQL à mão: a tabela `contracts` no Postgres](05-4-sql-a-mao.md) | concluída |
 | 5.5 | [Migration × SQL, e o ActiveRecord lendo os contratos](05-5-migration-e-activerecord.md) | concluída |
-| 5.6 | `POST`: corpo, *strong parameters*, validação e erros como resposta HTTP (`201`, `422`) | prevista |
+| 5.6 | [`POST`: corpo, *strong parameters*, validação e `201`/`422`](05-6-post-e-validacao.md) | em andamento |
 | 5.7 | Teste de integração contra o Postgres: os casos da 3.3 em Rails | prevista |
 
 As três peças que o módulo 3 cortou (corpo de `POST`, validação, erros como resposta HTTP)
@@ -113,4 +113,12 @@ Da [5.5](05-5-migration-e-activerecord.md):
 
 12. Por que o contrato saiu de `app/domain` e virou *model*, e o `Money` ficou?
 13. O que é o `db/schema.rb`, e por que ele vai para o Git?
-14. Por que `GET /contracts/01` encontra o contrato de `id` 1?
+14. Sem a guarda que você pôs no *controller*, por que `GET /contracts/01` encontraria o
+    contrato de `id` 1?
+
+Da [5.6](05-6-post-e-validacao.md):
+
+15. Por que o corpo JSON sem a chave `contract` chegou em `params[:contract]`? E por que o
+    mesmo corpo, mandado como formulário, deu `400`?
+16. O que o `params.expect` impede que um `Contract.new(params[:contract])` deixaria passar?
+17. A validação e o `CHECK` dizem a mesma coisa. Por que manter os dois?
