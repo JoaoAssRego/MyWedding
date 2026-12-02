@@ -8,6 +8,8 @@ Rails.application.routes.draw do
   get "contracts" => "contracts#contracts", as: :contract_list
   get "contracts/:id" => "contracts#contract", as: :contract_specific
 
+  post "contracts" => "contracts#create", as: :contract_create
+  
   match "health", via: :all, to: "health#method_not_allowed"
   match "contracts", via: :all, to: "contracts#method_not_allowed"
   match "contracts/:id", via: :all, to: "contracts#method_not_allowed"
