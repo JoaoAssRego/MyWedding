@@ -32,6 +32,28 @@ class ContractsController < ApplicationController
         }
     end
 
+    def create
+      contract = Contract.new(params.expect(contract: [:vendor,:total_cents,:installment_count]))
+
+      if contract.save
+        render json: {
+          id: contract.id,
+          vendor: contract.vendor,
+          total_cents: contract.total.cents,
+          installment_count: contract.installment_count,
+          installments: contract.installments.map do |installment|
+            {
+              number: installment.number,
+              amount_cents: installment.amount.cents
+            }
+          end
+        },
+        status: :created, location: contract_specific_url(contract)
+      else
+        render json: {errors:contract.errors}, status: :unprocessable_content
+      end
+    end
+
     def method_not_allowed
       response.set_header("Allow", "GET")
       render json: { error: "Method not allowed" }, status: :method_not_allowed
