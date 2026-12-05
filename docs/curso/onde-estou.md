@@ -1,6 +1,6 @@
 ---
 tipo: progresso
-atualizado: 2026-11-28
+atualizado: 2026-12-04
 modulo_atual: 5
 aula_atual: "5.6"
 aliases:
@@ -67,6 +67,9 @@ testes de `04-testes.ts` e de `servidor.ts` dizem o que o Ruby precisa fazer.
 1. Entregar a [aula 5.6](modulo-05/05-6-post-e-validacao.md): `POST /contracts` com
    `params.expect`, validações no `Contract` espelhando os `CHECK`, `201` com `Location` e `422`
    com `errors`. **Ritmo ágil**: aula fecha por correção ([como-ensinar](como-ensinar.md#ritmo)).
+   [Conferência 1](modulo-05/05-6-post-e-validacao.md#conferência-1--04122026-nada-pronto-para-commit)
+   (04/12): validações certas; seguram o `HEAD` vermelho desde o `5aed25a`, o `param.expect`, o
+   `Allow` do `/contracts/:id` e os testes que faltam.
 2. Opcional, pendente do módulo 3: repetir um dos estragos da 3.3 com as próprias mãos, e a
    pergunta de aprofundamento `ReferenceError` × `undefined` da
    [revisão oral](modulo-03/README.md#primeira-tentativa--11102026-fecha).

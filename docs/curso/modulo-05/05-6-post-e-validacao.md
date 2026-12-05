@@ -230,3 +230,37 @@ No [README do módulo](README.md#revisão-oral-de-fechamento): por que o corpo J
 `contract` chegou em `params[:contract]`, e o mesmo corpo como formulário deu `400`; o que o
 `expect` impede que um `Contract.new(params[:contract])` deixaria passar; se a validação e o
 `CHECK` dizem a mesma coisa, por que manter os dois.
+
+## O que aconteceu
+
+### Conferência 1 — 04/12/2026: nada pronto para commit
+
+Docker parado nesta sessão: a conferência foi por leitura do `git diff`, sem rodar a suíte.
+
+Entregue até aqui: a rota `POST /contracts` (já no `5aed25a`), as validações do `Contract` e o
+`create` (os dois na árvore de trabalho, sem commit).
+
+- **Validações (tarefa 2): corretas.** As quatro regras estão lá, e o `validate` tem a guarda
+  contra `nil`.
+
+O que segura:
+
+- **O `HEAD` já está vermelho.** O `5aed25a` mandou o `POST /contracts` para `contracts#create`,
+  que ainda não existia. O teste `requisition contracts nonexistent method` espera `405` e passa
+  a receber outra coisa. É o padrão do commit sem rodar a verificação, de novo.
+- **`param.expect`** no `create`: o nome é `params`. Todo `POST` válido daria `NameError` → `500`.
+  O `zeitwerk:check` não pega, porque o erro só aparece quando a *action* roda.
+- **O `Allow` do `/contracts/:id` virou `GET, POST`.** A tarefa 1 pede `GET` ali. A teoria mostra
+  o `defaults: { allow: … }` na rota.
+- **Faltam os testes (tarefas 4 e 5).** Sem eles, os dois problemas acima passariam calados.
+
+Pendências, sem bloquear:
+
+- o RuboCop omakase deve reclamar de `:total_cents,:installment_count` (espaço depois da vírgula),
+  de `[:vendor` (espaço dentro dos colchetes) e de `{errors:` (espaço dentro das chaves);
+- o corpo do `201` repete o JSON do `contract`: um método privado servia aos dois.
+
+Decisão do João, no mesmo dia: commitar hoje sem os testes e escrevê-los amanhã. O *model* e o
+*controller* foram em commits separados, com o código como estava. O `param.expect` e o `Allow`
+seguem abertos e ficam anotados na mensagem do commit do *controller*. A suíte continua
+vermelha até os testes e as duas correções entrarem.
