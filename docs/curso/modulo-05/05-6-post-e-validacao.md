@@ -264,3 +264,42 @@ Decisão do João, no mesmo dia: commitar hoje sem os testes e escrevê-los aman
 *controller* foram em commits separados, com o código como estava. O `param.expect` e o `Allow`
 seguem abertos e ficam anotados na mensagem do commit do *controller*. A suíte continua
 vermelha até os testes e as duas correções entrarem.
+
+> [!warning] Correção do registro acima
+> O João corrigiu o `param.expect` entre a conferência e o commit, e o `9bf0736` já saiu com
+> `params.expect`. A mensagem desse commit, já enviada com push, ainda lista o `param.expect`
+> como problema aberto, e isso está errado. O que estava aberto no `9bf0736` era só o `Allow`:
+> `GET` nas duas rotas, sem o `POST` em `/contracts`.
+
+### Conferência 2 — 05/12/2026: verde, tarefas 4 e 5 commitadas
+
+Conferido no container sobre a árvore de trabalho:
+
+- `bin/rails zeitwerk:check` → `All is good!`.
+- `bin/rails test` → `60 runs, 126 assertions, 0 failures, 0 errors`.
+- `bin/rubocop` → `8 offenses`, todas de espaço: a linha do `params.expect` e a do
+  `{errors:contract.errors}` no *controller*, e um espaço no fim da linha em `config/routes.rb`.
+
+Entregue:
+
+- **`Allow` por rota (tarefa 1):** `defaults: { allow: … }` nos dois `match`, e
+  `params[:allow] || "GET"` no `method_not_allowed`.
+- **Testes do *model* (tarefa 4):** a *fixture* é válida, cada regra tem o próprio teste
+  conferindo a mensagem na chave certa (incluindo `49.9`, `"abc"`, `1.5` e `nil` no total sem
+  estourar), e o limite: total igual ao número de parcelas é válido.
+- **Testes de integração (tarefa 5):** `201` com `assert_difference`, `GET` no `Location` → `200`
+  com o mesmo corpo; `422` com `assert_no_difference` e as três chaves de `errors`; `id` no
+  corpo ignorado; `{}` → `400`; `DELETE` → `405` com `Allow` nas duas rotas.
+
+Pendências, sem bloquear:
+
+- **O `CHECK` do total ficou sem teste.** O `rejects 5 cents split into 10 installments` passou
+  a esperar `RecordInvalid`, e o `create!` agora para na validação, antes do `INSERT`. Se a
+  restrição sair da *migration*, nenhum teste cai. Falta um teste que grave sem passar pela
+  validação (a linha "Quem pula" da tabela da teoria) e espere `CheckViolation`;
+- as 8 infrações do RuboCop (7 se corrigem com `bin/rubocop -a`);
+- o `require "uri"` no teste do *controller* sobra, porque o Rails já carrega o `URI`;
+- o teste do `id` ignorado confere só o corpo. Um `assert_not Contract.exists?(999)` diria o
+  mesmo pelo banco.
+
+Faltam as tarefas 6 (no ar, com `curl.exe`) e 7 (prova de estragar).
