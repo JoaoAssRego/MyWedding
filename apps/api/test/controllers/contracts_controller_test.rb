@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "test_helper"
+require "uri"
 
 # HTTP behaviour of the Contract API.
 class ContractsControllerTest < ActionDispatch::IntegrationTest
@@ -14,10 +15,84 @@ class ContractsControllerTest < ActionDispatch::IntegrationTest
     assert_equal expected_contracts(contracts(:salon)), contracts[1]
   end
 
-  test "requisition contracts nonexistent method" do
-    post "/contracts"
+  test "creates a contract and returns its location" do
+    assert_difference "Contract.count", 1 do
+      post "/contracts",
+        params: {
+          contract: {
+            vendor: "Gauss",
+            total_cents: 390000,
+            installment_count: 20
+          }
+        },
+        as: :json
+    end
 
-    assert_equal 405, response.status
+    assert_response :created
+    created_contract = Contract.find(response.parsed_body.fetch("id"))
+    assert_equal expected_contract_summary(created_contract), response.parsed_body
+
+    location = response.headers.fetch("Location")
+    get URI.parse(location).request_uri
+
+    assert_response :ok
+    assert_equal expected_contract_summary(created_contract), response.parsed_body
+  end
+
+  test "invalid contract returns errors without creating a record" do
+    assert_no_difference "Contract.count" do
+      post "/contracts",
+        params: {
+          contract: {
+            vendor: "",
+            total_cents: -1,
+            installment_count: 0
+          }
+        },
+        as: :json
+    end
+
+    assert_response :unprocessable_content
+    assert_equal %w[installment_count total_cents vendor],
+      response.parsed_body.fetch("errors").keys.sort
+  end
+
+  test "ignores an id in the request body" do
+    assert_difference "Contract.count", 1 do
+      post "/contracts",
+        params: {
+          contract: {
+            id: 999,
+            vendor: "Gauss",
+            total_cents: 390000,
+            installment_count: 20
+          }
+        },
+        as: :json
+    end
+
+    assert_response :created
+    assert_not_equal 999, response.parsed_body.fetch("id")
+  end
+
+  test "empty JSON body returns bad request" do
+    post "/contracts", params: {}, as: :json
+
+    assert_response :bad_request
+  end
+
+  test "unsupported collection method returns allowed methods" do
+    delete "/contracts"
+
+    assert_response :method_not_allowed
+    assert_equal "GET, POST", response.headers["Allow"]
+  end
+
+  test "unsupported specific contract method returns allowed methods" do
+    delete "/contracts/#{contracts(:photographer).id}"
+
+    assert_response :method_not_allowed
+    assert_equal "GET", response.headers["Allow"]
   end
 
   test "requisition contracts specific" do

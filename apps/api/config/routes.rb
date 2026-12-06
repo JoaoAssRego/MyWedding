@@ -11,8 +11,8 @@ Rails.application.routes.draw do
   post "contracts" => "contracts#create", as: :contract_create
   
   match "health", via: :all, to: "health#method_not_allowed"
-  match "contracts", via: :all, to: "contracts#method_not_allowed"
-  match "contracts/:id", via: :all, to: "contracts#method_not_allowed"
+  match "contracts", via: :all, to: "contracts#method_not_allowed", defaults: { allow: "GET, POST" }
+  match "contracts/:id", via: :all, to: "contracts#method_not_allowed", defaults: { allow: "GET" }
   # Defines the root path route ("/")
   # root "posts#index"
 end

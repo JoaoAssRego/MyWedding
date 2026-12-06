@@ -55,7 +55,7 @@ class ContractsController < ApplicationController
     end
 
     def method_not_allowed
-      response.set_header("Allow", "GET")
+      response.set_header("Allow", params[:allow] || "GET")
       render json: { error: "Method not allowed" }, status: :method_not_allowed
     end
 end
