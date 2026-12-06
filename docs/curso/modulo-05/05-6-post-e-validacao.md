@@ -2,7 +2,7 @@
 tipo: aula
 modulo: 5
 aula: "5.6"
-status: em-andamento
+status: concluida
 conceitos:
   - post
   - request-body
@@ -17,7 +17,7 @@ tags:
 
 # Aula 5.6 — `POST`: corpo, *strong parameters*, validação e `201`/`422`
 
-**Status:** em andamento — tarefa passada em 28/11/2026.
+**Status:** concluída em 06/12/2026, na terceira conferência.
 
 ## Contexto
 
@@ -303,3 +303,33 @@ Pendências, sem bloquear:
   mesmo pelo banco.
 
 Faltam as tarefas 6 (no ar, com `curl.exe`) e 7 (prova de estragar).
+
+### Conferência 3 — 06/12/2026: tarefas 6 e 7, aula fechada
+
+A árvore estava limpa no `f964c0d`, que é o mesmo código verificado na conferência 2.
+
+**No ar (tarefa 6):**
+
+- `POST /contracts` com Gauss, `390000`, 20 parcelas → `201 Created`,
+  `location: http://localhost:3000/contracts/3` e o contrato com as 20 parcelas de `19500` no
+  corpo.
+- `GET` no `Location` → `200`, com o mesmo corpo e o mesmo `etag`.
+- O caso inválido (`422`) não foi feito no ar. O comportamento está coberto pelo teste
+  `invalid contract returns errors without creating a record` e não segura a aula.
+
+**Prova de estragar (tarefa 7)**, relatada pelo João com o `validate` do total cobrindo as
+parcelas comentado:
+
+- `F` em `test_rejects_a_total_smaller_than_the_installment_count`: sem a validação, o `valid?`
+  devolve `true`;
+- `E` em `test_rejects_5_cents_split_into_10_installments`: o `create!` chega ao banco, e sai
+  `ActiveRecord::CheckViolation` no lugar do `RecordInvalid` que o teste esperava;
+- no ar, o cliente receberia `500` em vez de `422`: o `CHECK` lança a exceção, e o *controller*
+  não trata.
+
+As três respostas estão certas. O `E` confirma a pendência da conferência 2: o `CHECK` continua
+funcionando, mas só aparece num teste quando a validação some. Com o código inteiro, nenhum
+teste exercita o `CHECK`.
+
+Pendências que seguem abertas: o teste do `CHECK` do total, as 8 infrações de espaço do
+RuboCop, o `require "uri"` e o `422` no ar.

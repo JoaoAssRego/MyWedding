@@ -13,7 +13,7 @@ tags:
 Postgres, com os mesmos casos de teste da [aula 3.3](../modulo-03/03-3-async-e-teste-do-servidor.md).
 **Onde vive o código:** `sandbox/modulo-05/` na aula 5.1 e, a partir da 5.2, `apps/api/`, a
 aplicação Rails de verdade.
-**Status:** em andamento — [aula 5.6](05-6-post-e-validacao.md) passada em 28/11/2026.
+**Status:** em andamento — [aula 5.6](05-6-post-e-validacao.md) concluída em 06/12/2026; a 5.7 ainda não foi passada.
 
 ## Por que começar pelo Rack
 
@@ -49,7 +49,7 @@ mostrarem.
 | 5.3 | [Rotas, controllers e JSON: a API da 5.1 dentro do Rails](05-3-rotas-e-controllers.md) | concluída |
 | 5.4 | [SQL à mão: a tabela `contracts` no Postgres](05-4-sql-a-mao.md) | concluída |
 | 5.5 | [Migration × SQL, e o ActiveRecord lendo os contratos](05-5-migration-e-activerecord.md) | concluída |
-| 5.6 | [`POST`: corpo, *strong parameters*, validação e `201`/`422`](05-6-post-e-validacao.md) | em andamento |
+| 5.6 | [`POST`: corpo, *strong parameters*, validação e `201`/`422`](05-6-post-e-validacao.md) | concluída |
 | 5.7 | Teste de integração contra o Postgres: os casos da 3.3 em Rails | prevista |
 
 As três peças que o módulo 3 cortou (corpo de `POST`, validação, erros como resposta HTTP)
