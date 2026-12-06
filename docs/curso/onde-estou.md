@@ -19,7 +19,7 @@ antes de uma aula, e é reescrita ao final de cada sessão — o histórico fica
 > [revisão oral](modulo-04/README.md#revisão-oral-de-fechamento) fechada na segunda tentativa.
 > Agora, o **módulo 5 — Rails API e Postgres**: [5.1 — Rack](modulo-05/05-1-rack.md) fechou em
 > 05/11, [5.2 — `rails new --api`](modulo-05/05-2-rails-new.md) em 08/11 e [5.3 — rotas e controllers](modulo-05/05-3-rotas-e-controllers.md)
-> em 24/11. A [5.4 — SQL à mão](modulo-05/05-4-sql-a-mao.md) fechou em 26/11; a [5.5 — migration × SQL](modulo-05/05-5-migration-e-activerecord.md) fechou em 28/11; a [5.6 — `POST` e validação](modulo-05/05-6-post-e-validacao.md) fechou em 06/12. Falta a 5.7, que ainda não foi passada, e depois a [revisão oral](modulo-05/README.md#revisão-oral-de-fechamento) do módulo. Desde 10/10 o backend é **Ruby on Rails** (API); ver a
+> em 24/11. A [5.4 — SQL à mão](modulo-05/05-4-sql-a-mao.md) fechou em 26/11; a [5.5 — migration × SQL](modulo-05/05-5-migration-e-activerecord.md) fechou em 28/11; a [5.6 — `POST` e validação](modulo-05/05-6-post-e-validacao.md) fechou em 06/12; agora, a [5.7 — teste contra o Postgres](modulo-05/05-7-teste-contra-o-postgres.md), passada em 06/12, e depois a [revisão oral](modulo-05/README.md#revisão-oral-de-fechamento) do módulo. Desde 10/10 o backend é **Ruby on Rails** (API); ver a
 > [mudança de rota](00-plano-de-estudos.md#mudança-de-rota-10102026).
 
 ## Estado
@@ -64,11 +64,12 @@ testes de `04-testes.ts` e de `servidor.ts` dizem o que o Ruby precisa fazer.
 
 ## Próximos passos
 
-1. Passar a aula 5.7 (teste de integração contra o Postgres: os casos da 3.3 em Rails) e,
-   depois dela, a [revisão oral do módulo 5](modulo-05/README.md#revisão-oral-de-fechamento).
-   Abertas da [5.6](modulo-05/05-6-post-e-validacao.md#conferência-3--06122026-tarefas-6-e-7-aula-fechada):
-   o `CHECK` do total ficou sem teste, 8 infrações de espaço no RuboCop, o `require "uri"`
-   sobrando e o `422` não testado no ar.
+1. Entregar a [aula 5.7](modulo-05/05-7-teste-contra-o-postgres.md): conferir caso a caso os
+   testes da 3.3 no Rails, um teste por `CHECK` com `save(validate: false)`, prova de estragar
+   no `db/schema.rb` e a higiene da 5.6 (RuboCop, `require "uri"`). Depois, a
+   [revisão oral do módulo 5](modulo-05/README.md#revisão-oral-de-fechamento), perguntas 1 a 21.
+   O `422` não testado no ar segue aberto na
+   [5.6](modulo-05/05-6-post-e-validacao.md#conferência-3--06122026-tarefas-6-e-7-aula-fechada).
 2. Opcional, pendente do módulo 3: repetir um dos estragos da 3.3 com as próprias mãos, e a
    pergunta de aprofundamento `ReferenceError` × `undefined` da
    [revisão oral](modulo-03/README.md#primeira-tentativa--11102026-fecha).

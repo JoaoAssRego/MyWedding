@@ -13,7 +13,7 @@ tags:
 Postgres, com os mesmos casos de teste da [aula 3.3](../modulo-03/03-3-async-e-teste-do-servidor.md).
 **Onde vive o código:** `sandbox/modulo-05/` na aula 5.1 e, a partir da 5.2, `apps/api/`, a
 aplicação Rails de verdade.
-**Status:** em andamento — [aula 5.6](05-6-post-e-validacao.md) concluída em 06/12/2026; a 5.7 ainda não foi passada.
+**Status:** em andamento — [aula 5.6](05-6-post-e-validacao.md) concluída em 06/12/2026; [aula 5.7](05-7-teste-contra-o-postgres.md) passada em 06/12/2026.
 
 ## Por que começar pelo Rack
 
@@ -50,7 +50,7 @@ mostrarem.
 | 5.4 | [SQL à mão: a tabela `contracts` no Postgres](05-4-sql-a-mao.md) | concluída |
 | 5.5 | [Migration × SQL, e o ActiveRecord lendo os contratos](05-5-migration-e-activerecord.md) | concluída |
 | 5.6 | [`POST`: corpo, *strong parameters*, validação e `201`/`422`](05-6-post-e-validacao.md) | concluída |
-| 5.7 | Teste de integração contra o Postgres: os casos da 3.3 em Rails | prevista |
+| 5.7 | [Teste contra o Postgres: os casos da 3.3 e o que o banco faz no teste](05-7-teste-contra-o-postgres.md) | em andamento |
 
 As três peças que o módulo 3 cortou (corpo de `POST`, validação, erros como resposta HTTP)
 voltam na 5.6.
@@ -122,3 +122,13 @@ Da [5.6](05-6-post-e-validacao.md):
     mesmo corpo, mandado como formulário, deu `400`?
 16. O que o `params.expect` impede que um `Contract.new(params[:contract])` deixaria passar?
 17. A validação e o `CHECK` dizem a mesma coisa. Por que manter os dois?
+
+Da [5.7](05-7-teste-contra-o-postgres.md):
+
+18. Por que `contracts(:photographer).id` não é `1`? E de onde veio o `id` do contrato criado
+    dentro do teste?
+19. O teste do `201` insere um contrato, e o da lista espera 2. Por que um nunca atrapalha o
+    outro, em qualquer ordem e em paralelo?
+20. Qual `CHECK` nenhum teste consegue violar sozinho? O que isso diz sobre ele?
+21. Depois de um `update_column` que viola um `CHECK`, a próxima consulta no mesmo teste dá
+    erro, e depois de um `save(validate: false)` não dá. Por quê?
