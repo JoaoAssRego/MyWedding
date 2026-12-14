@@ -73,7 +73,7 @@ ambiente é montado na aula 4.1.
 A imagem é `ruby:4.0.10-slim` desde 12/12/2026 (era `4.0.7`). O Brakeman acusou o 4.0.7, e a
 causa confere: o Ruby 4.0.10, de 18/11/2026, corrige falhas de memória no motor de regex e na
 conversão de maiúsculas, algumas com execução remota de código, em todas as versões de 4.0.0 a
-4.0.9. A versão aparece em três lugares, que mudam juntos: `Dockerfile`, `docker/api.Dockerfile`
+4.0.9. A versão aparece em três lugares, que mudam juntos: `Dockerfile`, `apps/api/Dockerfile`
 e `apps/api/.ruby-version`. As notas de aula antigas citam `4.0.7`; são histórico e ficam como
 estão.
 

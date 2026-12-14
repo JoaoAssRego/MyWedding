@@ -161,6 +161,14 @@ cp deploy/env.example deploy/.env    # fill it in
 docker compose --env-file deploy/.env -f compose.production.yaml up -d --build
 ```
 
+The other way, and the one chosen for the first deploy
+([ADR 0009](docs/adr/0009-hosting-on-vercel-and-railway.md)), needs no server: **Vercel**
+serves `apps/web` and forwards `/api` to the API container on **Railway**, next to a managed
+Postgres. The browser still sees a single origin. [`apps/web/vercel.json`](apps/web/vercel.json)
+and [`apps/api/Dockerfile`](apps/api/Dockerfile) are all the repository holds for it; the
+steps are in [`docs/curso/deploy-vercel-railway.md`](docs/curso/deploy-vercel-railway.md)
+(in Portuguese).
+
 ## Roadmap
 
 - [x] Foundation — monorepo, Docker Compose, migrations, auth, tenant isolation, CI

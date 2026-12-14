@@ -46,7 +46,7 @@ O que existe (o mapa completo está em [sistema-implementado.md](sistema-impleme
 - **Web React** em `apps/web`: 16 telas, em português.
 - **CI** (`.github/workflows/ci.yml`), **imagens de produção** (`docker/`) e
   `compose.production.yaml`.
-- **Documentação:** README reescrito, ADRs 0002 a 0008, e as notas deste vault.
+- **Documentação:** README reescrito, ADRs 0002 a 0009, e as notas deste vault.
 
 Do que o João escreveu, ficaram: `Money` (`app/domain/money.rb`, que ganhou `Money.zero`), o
 `HealthController` e os testes dos dois. O `ContractsController`, o `Contract` e o
@@ -54,8 +54,8 @@ Do que o João escreveu, ficaram: `Money` (`app/domain/money.rb`, que ganhou `Mo
 
 Verificado em 12/12/2026, no container:
 
-- `bin/rails test` → `259 runs, 904 assertions, 0 failures, 0 errors`;
-- `bin/rubocop` → 148 arquivos, sem infrações;
+- `bin/rails test` → `264 runs, 918 assertions, 0 failures, 0 errors`;
+- `bin/rubocop` → 151 arquivos, sem infrações;
 - `bin/bundler-audit` → nenhuma vulnerabilidade (base de 10/12/2026);
 - `apps/web`: `pnpm typecheck`, `pnpm lint`, `pnpm test` (24 testes) e `pnpm build`, todos
   passando;
@@ -101,12 +101,11 @@ Corrigido em `f438bca`; a execução seguinte passou inteira, API e web.
 
 ## Próximos passos
 
-1. **Colocar no ar.** Em 13/12/2026 o João pediu para conectar a **Vercel**, para a namorada
-   usar. A web (`apps/web`) vai para a Vercel sem mudança de código, só com um `vercel.json`.
-   A API Rails e o Postgres são a decisão em aberto: a Vercel roda containers (em beta), mas
-   eles dormem depois de 5 minutos sem tráfego, e os jobs diários (CDI às 6h, resumo de
-   vencimentos às 7h) rodam dentro do Puma; e a Vercel não tem Postgres próprio. As opções
-   estão nas [pendências](#pendências-abertas).
+1. **Colocar no ar: Vercel + Railway** (escolha do João em 13/12/2026;
+   [ADR 0009](../adr/0009-hosting-on-vercel-and-railway.md)). O repositório está pronto e a
+   imagem foi testada localmente como a Railway a rodaria. Falta a parte que só o João faz:
+   criar as contas e seguir o [passo a passo](deploy-vercel-railway.md). No meio dele, o
+   endereço que a Railway gerar entra em `apps/web/vercel.json`.
 2. **Usar de verdade:** criar a conta do casamento, lançar contas, orçamento e contratos reais.
    É o uso que mostra o que falta.
 3. Para anexos, um bucket S3 compatível; para convites e o resumo por e-mail, um servidor
@@ -122,14 +121,13 @@ Corrigido em `f438bca`; a execução seguinte passou inteira, API e web.
 
 Do sistema (12/12/2026):
 
-- [ ] **Onde hospedar a API e o banco** (decisão do João, pedida em 13/12/2026):
-  (a) web na Vercel e API + Postgres num serviço de containers sempre ligado, com a Vercel
-  repassando `/api` para ele, de modo que o navegador veja um domínio só e o cookie de sessão
-  continue valendo; (b) tudo na Vercel, com a API em container (beta) e o Postgres de um
-  parceiro, trocando os jobs do Puma por Cron Jobs da Vercel; (c) uma máquina com Docker e o
-  `compose.production.yaml`, que já foi testado. Em qualquer uma, o banco precisa do papel
-  `my_wedding` sem superusuário, senão a RLS não vale e a API se recusa a subir.
-- [ ] Contas na Vercel e no serviço da API, e a ligação com o GitHub: só o João pode criar.
+- [ ] **Deploy na Vercel e na Railway**: seguir o [passo a passo](deploy-vercel-railway.md).
+  As plataformas de verdade não foram testadas, só a imagem, localmente.
+- [ ] Trocar o endereço de exemplo em `apps/web/vercel.json` pelo da Railway.
+- [ ] Depois do primeiro acesso: `ALLOW_SIGNUP=false`, bucket S3 para anexos, SMTP para
+  e-mail, e uma rotina de backup do banco.
+- [ ] Antes de mandar a página de convidados para a lista: o limite de tentativas fica
+  compartilhado atrás do proxy da Vercel ([ADR 0009](../adr/0009-hosting-on-vercel-and-railway.md)).
 - [ ] Conferir `localhost` no navegador do João (ver o aviso em [Estado](#estado)).
 - [ ] Rodar uma vez `docker compose --profile e2e run --rm e2e`, com internet boa.
 - [ ] **Decidir a regra do mesmo dia no saldo.** Hoje, saldo conferido em um dia já inclui o

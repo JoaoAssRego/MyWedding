@@ -100,8 +100,9 @@ Caminhos a partir de `apps/web/src/`.
 | A suíte por camada | `test/domain`, `test/models`, `test/services`, `test/queries`, `test/api`, `test/tenancy` |
 | Construtores de dados de teste | `test/support/builders.rb` |
 | CI | `.github/workflows/ci.yml` (raiz) |
-| Imagem de produção | `docker/api.Dockerfile`, `docker/web.Dockerfile`, `docker/Caddyfile` (raiz) |
+| Imagem de produção | `apps/api/Dockerfile`; `docker/web.Dockerfile`, `docker/Caddyfile` (raiz) |
 | Tudo numa máquina | `compose.production.yaml`, `deploy/env.example` (raiz) |
+| Vercel + Railway | `apps/web/vercel.json`, `app/tenancy/app_role.rb`, [o guia](deploy-vercel-railway.md) |
 | Teste no navegador | `apps/web/e2e/smoke.mjs`, serviços `web` e `e2e` do `compose.yaml` |
 
 ### Depois da v1
@@ -164,6 +165,12 @@ Cada um destes é uma aula pronta.
   como `100644`; no Linux, `bin/rubocop` não roda. Localmente nunca apareceu, porque o Docker
   no Windows monta tudo como executável. Correção: `git update-index --chmod=+x`. Vale para
   qualquer script novo em `bin/`.
+- **Constante avaliada antes do fork.** Os testes do `AppRole` criam um papel no Postgres, e
+  papel é do servidor inteiro, não de um banco: rodando em paralelo, um processo apagava o
+  papel do outro. A primeira correção pôs o PID numa constante (`ROLE = "..._#{Process.pid}"`)
+  e não adiantou: a classe é carregada **antes** de os processos serem criados, então todos
+  herdavam o mesmo valor. Virou um método. Sozinho, o arquivo de teste passava; só a suíte
+  inteira mostrou.
 - **O Rails de desenvolvimento recusa nomes de host desconhecidos.** Dentro da rede do Docker
   o navegador chamava `http://web:5173` e a API respondia `403`: em desenvolvimento ela só
   atende `localhost`, `*.localhost`, `*.test` e IPs. O serviço `web` do Compose ganhou o
