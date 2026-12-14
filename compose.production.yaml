@@ -25,7 +25,6 @@ services:
   api:
     build:
       context: apps/api
-      dockerfile: ../../docker/api.Dockerfile
     restart: unless-stopped
     environment:
       DATABASE_URL: postgres://my_wedding:${APP_DB_PASSWORD}@db:5432

@@ -1,8 +1,13 @@
 # Production image of the API. Build from the repository root:
-#   docker build -f docker/api.Dockerfile -t my-wedding-api apps/api
+#   docker build -t my-wedding-api apps/api
 #
-# (The Dockerfile at the root is the development image: it mounts the source
-# and keeps compilers around. This one copies the code in and ships neither.)
+# It lives here, next to the code it copies, so a host that builds from a
+# folder of the repository (Railway, with apps/api as its root directory)
+# finds it without any configuration.
+#
+# (The Dockerfile at the repository root is the development image: it mounts
+# the source and keeps compilers around. This one copies the code in and ships
+# neither.)
 
 FROM ruby:4.0.10-slim AS base
 WORKDIR /rails
@@ -40,7 +45,10 @@ RUN groupadd --system --gid 1000 rails \
  && chown -R rails:rails log tmp db
 USER 1000:1000
 
+# Puma listens on $PORT when the host sets one, and on 3000 otherwise.
 EXPOSE 3000
-HEALTHCHECK --interval=30s --timeout=3s --start-period=30s CMD curl -fsS http://localhost:3000/up || exit 1
+HEALTHCHECK --interval=30s --timeout=3s --start-period=30s CMD curl -fsS "http://localhost:${PORT:-3000}/up" || exit 1
+# db:app_role creates the application's database role where the host only
+# hands out a superuser (it does nothing without DATABASE_ADMIN_URL).
 # db:prepare creates the database on the first start and migrates on the next ones.
-CMD ["sh", "-c", "bin/rails db:prepare && exec bin/rails server -b 0.0.0.0"]
+CMD ["sh", "-c", "bin/rails db:app_role db:prepare && exec bin/rails server -b 0.0.0.0"]
