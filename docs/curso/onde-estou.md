@@ -127,8 +127,9 @@ Do sistema (12/12/2026):
   Vercel (`https://my-wedding-phi-lyart.vercel.app`), cujo endereço já está em
   `apps/web/vercel.json`. O container sobe e alcança o pooler; a primeira subida caiu porque
   o Supabase recusou a senha do administrador em `DATABASE_ADMIN_URL`
-  ([registro](deploy-vercel-supabase.md#registro-do-primeiro-deploy)). Falta: a API responder
-  em `/up`, o projeto da web, e ligar os dois. O Cron da Vercel e o envio de anexos seguem
+  ([registro](deploy-vercel-supabase.md#registro-do-primeiro-deploy)). Corrigida a
+  senha, a API passou a responder (`/up` 200, `/api/v1/session` 401, cron sem segredo 401).
+  Falta: o projeto da web e ligar os dois. O Cron da Vercel e o envio de anexos seguem
   sem teste.
 - [ ] Depois do primeiro acesso: apagar `DATABASE_ADMIN_URL`, `ALLOW_SIGNUP=false`, conferir
   os grants no SQL Editor, e mais tarde anexos (Supabase Storage), SMTP e backup do banco.

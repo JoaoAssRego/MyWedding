@@ -118,8 +118,7 @@ esse usuário ignora o isolamento entre casamentos.
 2. **Add New → Project**, importar o **mesmo** repositório de novo.
    - **Project Name:** `mywedding` (ou outro).
    - **Root Directory:** `apps/web`.
-3. Em **Environment Variables**, criar `ENABLE_EXPERIMENTAL_COREPACK` com o valor `1`. É o
-   que faz a Vercel usar o pnpm 12 declarado no `package.json`.
+3. Não há variável de ambiente para criar neste projeto.
 4. **Deploy**. Anotar o endereço do site (algo como `mywedding.vercel.app`).
 
 ## 4. Ligar os dois
@@ -173,6 +172,13 @@ No projeto da **API**, em **Settings → Environment Variables**:
 
 ## Registro do primeiro deploy
 
+- **14/12/2026: o build da web falhou com `ERR_PNPM_BROKEN_LOCKFILE`** ("expected a single
+  document in the stream, but found more"). O pnpm 12 grava o `pnpm-lock.yaml` em dois
+  documentos YAML, os dois com `lockfileVersion: '9.0'`; a Vercel escolhe o pnpm pela versão
+  do lockfile, pegou o pnpm 9, e ele não lê esse formato. Reproduzido num container com o
+  pnpm 9.15.9. O guia mandava criar a variável `ENABLE_EXPERIMENTAL_COREPACK` no painel, e
+  um passo manual é fácil de faltar: agora o `apps/web/vercel.json` chama `corepack pnpm`,
+  que usa a versão do campo `packageManager`, e não depende de nada no painel.
 - **14/12/2026: a API caía em toda rota com `500 FUNCTION_INVOCATION_FAILED`,** em cerca de 3
   segundos. Os logs do projeto na Vercel (menu **Logs**) mostraram
   `password authentication failed for user "postgres"` vindo de `db:app_role`: a senha em
@@ -197,7 +203,7 @@ No projeto da **API**, em **Settings → Environment Variables**:
 | Toda chamada dá erro 500 e o log mostra `The database role bypasses row level security` | `DATABASE_URL` está usando o usuário `postgres`. Tem de ser `my_wedding.CODIGO`. |
 | O site abre, mas entrar ou criar conta responde "Origem não permitida" | `WEB_ORIGIN` na API não é exatamente o endereço da web, ou faltou o Redeploy. |
 | O site abre, mas toda chamada dá erro 404 ou 502 | O endereço da API no `apps/web/vercel.json` está errado, ou a API caiu (ver `/up`). |
-| A Vercel falha ao instalar dependências da web | Falta `ENABLE_EXPERIMENTAL_COREPACK=1`. |
+| A Vercel falha ao instalar dependências da web com `ERR_PNPM_BROKEN_LOCKFILE` | Ela usou um pnpm antigo. O `installCommand` do `apps/web/vercel.json` tem de ser `corepack pnpm install --frozen-lockfile`. |
 | O cron responde 404 | `CRON_SECRET` não está definido na API. Com 401, o valor mudou e faltou o Redeploy. |
 | O site mostra `DEPLOYMENT_PAUSED` | Estourou o limite mensal do plano Hobby. |
 | O banco parou de responder depois de dias sem uso | O Supabase pausou o projeto: reativar no painel dele. |
