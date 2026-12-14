@@ -22,9 +22,10 @@ cada etapa.
 ## Como funciona
 
 Cada aula tem três partes: um pouco de teoria (curta), uma **tarefa** que você escreve, e uma
-**verificação** que diz se ficou certo. Eu não escrevo o código do projeto — explico, passo a
-tarefa, reviso o que você fez e aponto o que melhorar. Quando você errar, o erro é material de
-aula, não problema.
+**verificação** que diz se ficou certo. Até 06/12/2026 eu não escrevia o código do projeto; desde
+[12/12/2026](#mudança-de-rota-12122026) eu escrevo o código do produto e as aulas usam esse
+código como exemplo. A tarefa de cada aula continua sendo sua. Quando você errar, o erro é
+material de aula, não problema.
 
 Cada aula vira um arquivo próprio em `docs/curso/`; o formato está em
 [como-registrar-as-aulas.md](como-registrar-as-aulas.md), e as regras que valem para o projeto
@@ -61,6 +62,27 @@ modelagem e operação (Postgres, migrations, RLS, testes, CI, deploy).
 > Ruby roda em **Docker**: não há Ruby instalado no Windows, e o container é o mesmo ambiente
 > que a CI e o deploy vão usar.
 
+## Mudança de rota (12/12/2026)
+
+> [!important] O sistema foi implementado inteiro; o curso continua em cima dele
+> Três meses depois do início, a trilha estava no módulo 5 de 10 e o sistema ainda não existia.
+> O João decidiu separar as duas coisas: **o Claude implementa o produto** (o roadmap inteiro do
+> README, inclusive o que estava previsto para depois da v1), e **o curso segue**, agora lendo,
+> quebrando e estendendo código que já funciona. O método novo está em
+> [como-ensinar.md](como-ensinar.md#papéis).
+>
+> - **O que muda nos módulos 5 a 10:** o entregável deixa de ser "construir X" e passa a ser
+>   "explicar X em voz alta, provar que os testes o protegem e estender X". A ordem dos
+>   conceitos é a mesma.
+> - **O que não muda:** a regra de ouro, a verificação por comando, a revisão oral no fim de
+>   cada módulo, o registro de cada aula.
+> - **Onde está o código de cada módulo:** [sistema-implementado.md](sistema-implementado.md).
+> - **O código das aulas 5.2 a 5.6** (o `ContractsController` escrito à mão pelo João) continua
+>   na `main` e no histórico. Na branch da implementação ele foi substituído pela API completa
+>   em `/api/v1`; `Money`, o `HealthController` e os testes deles foram mantidos.
+> - As decisões técnicas estão nos ADRs [0002](../adr/0002-session-cookie-authentication.md) a
+>   [0008](../adr/0008-web-application.md).
+
 ## Módulos
 
 | # | Módulo | O que você sai sabendo | Entregável |
@@ -96,6 +118,9 @@ Sinal de que você está no ritmo certo: ao final de cada módulo, você consegu
 alta** o que escreveu, sem olhar o código.
 
 ## Progresso
+
+O checklist mede **o que o João aprendeu**, não o que existe no repositório: o sistema está
+implementado desde 12/12/2026, e um módulo só é marcado depois da revisão oral.
 
 - [x] Módulo 0 — Preparação
 - [x] Módulo 1 — JavaScript essencial

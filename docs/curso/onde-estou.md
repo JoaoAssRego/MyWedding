@@ -1,6 +1,6 @@
 ---
 tipo: progresso
-atualizado: 2026-12-06
+atualizado: 2026-12-12
 modulo_atual: 5
 aula_atual: "5.7"
 aliases:
@@ -15,103 +15,140 @@ Nota viva: diz em que ponto da trilha o João está **agora**. É a primeira coi
 antes de uma aula, e é reescrita ao final de cada sessão — o histórico fica nas aulas, não aqui.
 
 > [!abstract] Agora
-> **Módulo 4 — Ruby essencial: concluído em 31/10**, com a
-> [revisão oral](modulo-04/README.md#revisão-oral-de-fechamento) fechada na segunda tentativa.
-> Agora, o **módulo 5 — Rails API e Postgres**: [5.1 — Rack](modulo-05/05-1-rack.md) fechou em
-> 05/11, [5.2 — `rails new --api`](modulo-05/05-2-rails-new.md) em 08/11 e [5.3 — rotas e controllers](modulo-05/05-3-rotas-e-controllers.md)
-> em 24/11. A [5.4 — SQL à mão](modulo-05/05-4-sql-a-mao.md) fechou em 26/11; a [5.5 — migration × SQL](modulo-05/05-5-migration-e-activerecord.md) fechou em 28/11; a [5.6 — `POST` e validação](modulo-05/05-6-post-e-validacao.md) fechou em 06/12; agora, a [5.7 — teste contra o Postgres](modulo-05/05-7-teste-contra-o-postgres.md), passada em 06/12, e depois a [revisão oral](modulo-05/README.md#revisão-oral-de-fechamento) do módulo. Desde 10/10 o backend é **Ruby on Rails** (API); ver a
-> [mudança de rota](00-plano-de-estudos.md#mudança-de-rota-10102026).
+> **Em 12/12/2026 o sistema foi implementado inteiro pelo Claude**, a pedido do João: o roadmap
+> completo do README, API e web. O curso continua, agora lendo, estragando e estendendo esse
+> código ([mudança de rota](00-plano-de-estudos.md#mudança-de-rota-12122026),
+> [método novo](como-ensinar.md#papéis)).
+>
+> No **aprendizado**, o João segue no **módulo 5 — Rails API e Postgres**: aulas 5.1 a 5.6
+> fechadas (a 5.6 em 06/12), e a [5.7 — teste contra o Postgres](modulo-05/05-7-teste-contra-o-postgres.md)
+> em andamento, [reapontada](modulo-05/05-7-teste-contra-o-postgres.md#reapontada-em-12122026)
+> para os testes que agora existem. Depois dela, a
+> [revisão oral](modulo-05/README.md#revisão-oral-de-fechamento) do módulo.
 
 ## Estado
 
-Situação em 24/11/2026, último commit `03661ad`, verificado **no container**: sandbox `52 runs, 0 failures`; `apps/api` com o domínio em `app/domain/`, `ContractsController` e `HealthController`, `bin/rails test` → `52 runs, 94 assertions, 0 failures` (em paralelo, com `db/schema.rb`); RuboCop limpo nos dois; `db` (Postgres 18.6) e `api` no Compose; `sql_lab` com a tabela `contracts` escrita à mão (`sandbox/modulo-05/sql/`, montado em `/sql` no `db`).
+Situação em 12/12/2026, na branch `claude/system-documentation-implementation-92812b`.
+**Nada foi commitado ainda**: tudo está na árvore de trabalho, à espera da decisão do João. A
+`main` segue com o código das aulas até a 5.6 (`73dc6c5`).
 
-- `sandbox/modulo-05/`: a `ContractsApi` em Rack puro da 5.1, testada com `Rack::MockRequest` + `Rack::Lint` (guardas com `return`);
-- `money.rb`, `installment.rb` (`Data.define`), `contract.rb`, `sample_contracts.rb` (Casarão e Gauss), sem código solto; testes em `test/` (`money`, `money_split`, `installment`, `contract`);
-- `Gemfile` com `rubocop`, `minitest` (6.0.6) e `rake` (13.4.2); `Rakefile` na raiz com
-  `default: :test`;
-- os relatos do `LoadError` e do `flunk` da 4.5 vieram de outro Ruby (minitest 5.16.3) e foram
-  dispensados pelo João;
-- `04_money.rb` virou `money.rb` (`0a6516c`); o Copilot só escreve as mensagens de commit;
-- `03_split_installments.rb`: 13 linhas, só a calibração em `FAILED`; prova de estragar feita e
-  relatada (só os casos que olham a posição protegem a regra do centavo);
-- `02_installment_status.rb`: os 8 resultados esperados (quebrado entre `a947069` e `2429a07`);
-- RuboCop no projeto desde 23/10, repositório inteiro sem infrações — `Gemfile` na raiz,
-  `Dockerfile` com `build-essential`, volume `gems` no `compose.yaml`, Ruby LSP formatando no
-  VS Code ([convenção](convencoes.md#ruby-rubocop));
-- em 23/10 os arquivos Ruby trocaram `-` por `_` no nome (`a947069`); notas antigas citam o
-  nome velho;
-- notas do vault da revisão da 4.6 (31/10) ainda **sem commit**;
-- Ruby 4.0.7 também instalado no Windows, mantido de propósito; verificação de aula vale pelo
-  container ([convenção](convencoes.md#ruby-roda-no-container)).
+O que existe (o mapa completo está em [sistema-implementado.md](sistema-implementado.md)):
 
-Estrutura do `sandbox/`:
+- **API Rails** em `/api/v1`: contas de usuário, sessão por cookie, convites; categorias,
+  orçamento, fornecedores, contratos, parcelas, pagamentos com alocação, contas, movimentações,
+  saldos conferidos; relatórios (orçado × contratado × pago, projeção de caixa, painel,
+  alertas, CDI); anexos com URL pré-assinada; auditoria; importação e conciliação de extrato;
+  convidados e a área pública.
+- **Isolamento entre casamentos em três camadas**, a última no Postgres (RLS), com a aplicação
+  conectando como um papel que não é superusuário.
+- **Web React** em `apps/web`: 16 telas, em português.
+- **CI** (`.github/workflows/ci.yml`), **imagens de produção** (`docker/`) e
+  `compose.production.yaml`.
+- **Documentação:** README reescrito, ADRs 0002 a 0008, e as notas deste vault.
 
-| Onde | O quê |
-|---|---|
-| `modulo-01/money/`, `types/` | `Money` (com `toJSON`/`deJSON`) e os tipos marcados |
-| `contrato/contrato.ts` | `Contrato` |
-| `contratos/contratos.ts` | os dois contratos de exemplo, usados pelo servidor e pelos testes |
-| `test/verificar.ts` | `verificar` e `verificarErro`, compartilhados |
-| `modulo-01/05-contrato.ts` | script que imprime os relatórios |
-| `modulo-01/test/` | testes de runtime (`04`) e de compilação (`06`) |
-| `modulo-03/server.ts` / `index.ts` | servidor `node:http` (cria / liga na 3000) |
-| `modulo-03/test/servidor.ts` | teste do servidor (`pnpm test:servidor`) |
-| `tsconfig.json` / `tsconfig.build.json` | verificar × emitir |
+Do que o João escreveu, ficaram: `Money` (`app/domain/money.rb`, que ganhou `Money.zero`), o
+`HealthController` e os testes dos dois. O `ContractsController`, o `Contract` e o
+`Installment` das aulas 5.3 a 5.6 foram substituídos; continuam na `main`.
 
-O sandbox TypeScript está completo: é a **especificação** do port para Ruby no módulo 4 — os
-testes de `04-testes.ts` e de `servidor.ts` dizem o que o Ruby precisa fazer.
+Verificado em 12/12/2026, no container:
+
+- `bin/rails test` → `259 runs, 904 assertions, 0 failures, 0 errors`;
+- `bin/rubocop` → 148 arquivos, sem infrações;
+- `bin/bundler-audit` → nenhuma vulnerabilidade (base de 10/12/2026);
+- `apps/web`: `pnpm typecheck`, `pnpm lint`, `pnpm test` (24 testes) e `pnpm build`, todos
+  passando;
+- prova de estragar do isolamento: sem `FORCE ROW LEVEL SECURITY` caem 6 testes; sem o
+  `default_scope`, 23;
+- `bin/brakeman` (8.1.1) → nenhum aviso;
+- pilha de desenvolvimento no ar (`db`, `minio`, `mailpit`, `api`): login, painel, convite por
+  e-mail chegando no Mailpit, upload e download de anexo no MinIO;
+- CDI de verdade: `CdiSyncJob` trouxe 41 taxas diárias do Banco Central (até 10/12/2026) e a
+  projeção passou a usar a fonte `bcb`. Mais cedo no mesmo dia a API do Banco Central respondia
+  `503`, e a projeção caiu para a taxa manual, como previsto;
+- **no navegador** (Chromium, dentro da rede do Docker, contra a imagem de produção da web):
+  `apps/web/e2e/smoke.mjs` → 26 verificações, todas passando. Um casal novo cria a conta, um
+  contrato de 3 parcelas pelo formulário, paga a primeira, importa um extrato e concilia,
+  anexa um arquivo e vê o painel; um convidado confirma presença pelo celular; depois 13 telas
+  abrem com os dados de demonstração, sem erro no console. As capturas foram olhadas uma a
+  uma, e foi assim que apareceram dois defeitos de celular, já corrigidos
+  ([erros da implementação](sistema-implementado.md#erros-da-implementação));
+- **pilha de produção** (`compose.production.yaml`, com segredos descartáveis, removida em
+  seguida): imagens construídas, banco criado com o papel da aplicação, migrations, Puma e
+  Solid Queue no ar; cadastro `201`, gravação `201`, origem estranha `403`, sem cookie `401`;
+  a API roda como usuário comum e o papel do banco não é superusuário.
+
+> [!warning] O que não foi verificado
+> - **`localhost` nesta máquina.** Das ferramentas do Claude, nada responde em `localhost`:
+>   nem a API na porta 3000, nem o Vite na 5173, nem um servidor de teste falando consigo
+>   mesmo. Por isso o navegador rodou dentro do Docker. Não deu para saber se o bloqueio é só
+>   do ambiente do Claude ou da máquina (antivírus, VPN, firewall). **Primeiro teste do João:**
+>   abrir <http://localhost:3000/up> e, com `pnpm --dir apps/web dev`, <http://localhost:5173>.
+> - **Os serviços `web` e `e2e` do `compose.yaml`, como escritos.** A internet estava a
+>   ~150 KB/s e a imagem oficial do Playwright (perto de 1 GB) não baixou. O mesmo script rodou
+>   num container `node:24-slim` com o Chromium do Playwright 1.66 instalado na hora.
+>   `docker compose --profile e2e run --rm e2e` ainda precisa de uma primeira execução.
+> - **Formulários que o teste de navegador só abriu, sem enviar**: orçamento, fornecedores,
+>   contas e movimentações, convidados, configurações, aceitar convite. A API por trás deles
+>   está coberta pelos testes do Rails; o clique na tela, não.
+> - **A CI no GitHub**: o arquivo existe; só um push mostra se passa lá.
+> - **Deploy de verdade**: HTTPS com domínio, bucket S3 e SMTP reais.
 
 ## Próximos passos
 
-1. Entregar a [aula 5.7](modulo-05/05-7-teste-contra-o-postgres.md): conferir caso a caso os
-   testes da 3.3 no Rails, um teste por `CHECK` com `save(validate: false)`, prova de estragar
-   no `db/schema.rb` e a higiene da 5.6 (RuboCop, `require "uri"`). Depois, a
-   [revisão oral do módulo 5](modulo-05/README.md#revisão-oral-de-fechamento), perguntas 1 a 21.
-   O `422` não testado no ar segue aberto na
+1. **Decidir o que fazer com a branch:** revisar, commitar e abrir o PR para a `main` (ou pedir
+   ajustes antes). Enquanto isso não acontece, a `main` não tem o sistema.
+2. **Usar de verdade:** criar a conta do casamento, lançar contas, orçamento e contratos reais.
+   É o uso que mostra o que falta.
+3. **Primeiro deploy:** escolher onde hospedar (uma máquina com Docker basta), um bucket
+   S3 compatível e um servidor SMTP; preencher `deploy/.env` a partir de `deploy/env.example`.
+4. **Aula:** entregar a [5.7 reapontada](modulo-05/05-7-teste-contra-o-postgres.md#reapontada-em-12122026)
+   (ler, estragar, estender) e fazer a
+   [revisão oral do módulo 5](modulo-05/README.md#revisão-oral-de-fechamento). O `422` não
+   testado no ar segue aberto na
    [5.6](modulo-05/05-6-post-e-validacao.md#conferência-3--06122026-tarefas-6-e-7-aula-fechada).
-2. Opcional, pendente do módulo 3: repetir um dos estragos da 3.3 com as próprias mãos, e a
-   pergunta de aprofundamento `ReferenceError` × `undefined` da
-   [revisão oral](modulo-03/README.md#primeira-tentativa--11102026-fecha).
+5. Replanejar os módulos 6 a 10 no formato novo, um de cada vez, quando o anterior fechar.
 
 ## Pendências abertas
 
-Cada uma aponta para onde nasceu.
+Do sistema (12/12/2026):
 
-- [x] ~~`GET /contracts/1` falhava porque `ContractsController` estava em
-  `contract_controller.rb`~~ — resolvido no `d8eeb22` —
-  [aula 5.3](modulo-05/05-3-rotas-e-controllers.md)
+- [ ] Nada commitado; a branch precisa de revisão e PR.
+- [ ] Nenhum deploy feito: falta hospedagem, bucket e SMTP, que dependem do João.
+- [ ] A CI nunca rodou no GitHub: o arquivo existe, mas só um push mostra se passa lá.
+- [ ] Conferir `localhost` no navegador do João (ver o aviso em [Estado](#estado)).
+- [ ] Rodar uma vez `docker compose --profile e2e run --rm e2e`, com internet boa.
+- [ ] **Decidir a regra do mesmo dia no saldo.** Hoje, saldo conferido em um dia já inclui o
+  que foi pago naquele dia. Quem cria a conta com "o saldo de agora" e registra em seguida um
+  pagamento de hoje não vê o saldo cair até o próximo saldo conferido. A alternativa (contar o
+  que foi registrado *depois* do saldo) erra no caso inverso. É decisão de produto
+  ([ADR 0004](../adr/0004-money-installments-and-allocations.md),
+  `app/queries/reports/account_balances.rb`).
+- [ ] O banco de desenvolvimento ficou com 4 casamentos "Casamento de teste" criados pelo
+  teste de navegador. `docker compose down -v` seguido de `db:seed` limpa tudo.
+- [ ] O "eu escrevo a tarefa de aula" do [método novo](como-ensinar.md#papéis) é leitura do
+  Claude; confirmar com o João.
+- [ ] O parágrafo "About this project" do README agora diz que o sistema foi escrito com o
+  Claude Code. É texto público em nome do João: revisar.
+- [ ] Uploads iniciados e não concluídos deixam linhas `pending` em `attachments`; falta um
+  job de limpeza ([ADR 0006](../adr/0006-attachments-through-presigned-urls.md)).
+- [ ] Feriados nacionais não entram no cálculo de dias úteis do rendimento
+  ([ADR 0005](../adr/0005-background-jobs-and-the-cdi-rate.md)).
+
+Das aulas, cada uma apontando para onde nasceu:
+
 - [ ] `listaContratosApi: Contrato[]` tipa como `Contrato` o que vem do `json()` — [aula 3.3](modulo-03/03-3-async-e-teste-do-servidor.md#pendências)
 - [ ] `catch` do caso do valor avisa em vez de reprovar — [aula 3.3](modulo-03/03-3-async-e-teste-do-servidor.md#pendências)
 - [ ] `exclude` do build lista as pastas de teste uma a uma — [aula 3.3](modulo-03/03-3-async-e-teste-do-servidor.md#pendências)
-- [ ] **`Money` pode ser negativo?** `subtrair` lança abaixo de zero. O port para Ruby mantém o
-  comportamento; vence no módulo 6, com o `CHECK` da coluna — [aula 2.6](modulo-02/02-6-money-value-object.md)
-
-Do RuboCop (24/10):
-
-- [x] ~~`Gemfile` com 3 `Style/StringLiterals`~~, ~~`TargetRubyVersion: 4.0.7`~~, ~~sobra
-  `# gem "rails"`~~ — `f3a3c81`
-- [x] ~~`Style/FrozenStringLiteralComment`~~ religado, comentário nos 4 `.rb` (`c6367c9`);
-  explicação de *chilled strings* entregue por escrito e pergunta de controle respondida (24/10)
-- [x] ~~`175_000_0`~~ → `17_500_00`, agrupado como reais e centavos — escolha válida para
-  centavos; o `experimento.rb` usa outro valor (`17_500_000`)
+- [x] ~~**`Money` pode ser negativo?**~~ Decidido na implementação: `Money` continua sem
+  negativo, com `CHECK` nas colunas; saldos e projeções, que podem ser negativos, são inteiros
+  de centavos — [ADR 0004](../adr/0004-money-installments-and-allocations.md). Nasceu na
+  [aula 2.6](modulo-02/02-6-money-value-object.md).
 - [ ] Containers órfãos do `docker compose run` (o aviso `Found orphan containers`)
+- [ ] `noEmit` deveria morar no `tsconfig.json`, não só no script (sandbox TS) — [módulo 2](modulo-02/README.md#terceira-tentativa--04102026-fecha)
+- [ ] `"jsx"` e `"**/*.spec.ts"` sobrando na configuração (sandbox TS) — [aula 2.7](modulo-02/02-7-build.md)
 
-Para **não repetir no port para Ruby** (módulo 4):
-
-- [x] ~~*camelCase* nos nomes Ruby~~ — resolvido na [aula 4.2](modulo-04/04-2-tudo-e-objeto.md)
-- [x] ~~`nil` tratado em três lugares no `installment_status`~~ — um lugar só desde `2429a07` (24/10) — [aula 4.2](modulo-04/04-2-tudo-e-objeto.md#pendências)
-- [x] ~~`validate_payment!`: `paid &&` que não guardava nada~~ — removido em `41f6b2a` (24/10), verificado no container
-
-- [x] ~~Getters no estilo Java em `Contrato`~~ → `attr_reader` no `Contract` — [aula 2.6](modulo-02/02-6-money-value-object.md), fechada na [aula 4.6](modulo-04/04-6-contract-e-parcelas.md)
-- [x] ~~`arrayObjectParcelas`~~ → `installments` — [aula 2.2](modulo-02/02-2-revisao-do-modulo-1.md), fechada na [aula 4.6](modulo-04/04-6-contract-e-parcelas.md)
-- [x] ~~`if (parc[0] && parc[5])` pula o teste em silêncio~~ — [aula 2.4](modulo-02/02-4-higiene-dos-testes.md), fechada na [aula 4.5](modulo-04/04-5-bundler-e-minitest.md) (nenhum `if` decide se uma asserção roda)
-
-Higiene do sandbox TypeScript — fecha se for barata, ou morre com o sandbox, que vira histórico
-quando o backend for para Rails:
-
-- [ ] `noEmit` deveria morar no `tsconfig.json`, não só no script — [módulo 2](modulo-02/README.md#terceira-tentativa--04102026-fecha)
-- [ ] `"jsx"` e `"**/*.spec.ts"` sobrando na configuração — [aula 2.7](modulo-02/02-7-build.md)
+As pendências já fechadas (RuboCop de 24/10, as do port para Ruby) saíram desta nota; estão nas
+aulas em que nasceram.
 
 ## O que já domina
 
@@ -164,8 +201,14 @@ escrever Ruby. Getter vira `def get_id`, `for` vira `for`, e o resultado é Type
 sintaxe de Ruby. A pergunta de revisão é sempre: *como alguém que escreve Ruby escreveria
 isso?*
 
+Terceiro risco, novo em 12/12/2026: **código pronto dá a sensação de aprendido.** Com o
+sistema implementado, é possível usar, ler por cima e achar que entendeu. O antídoto é o
+formato das aulas: explicar em voz alta sem olhar, prever qual teste cai antes de estragar, e
+escrever a extensão com as próprias mãos.
+
 ## Ver também
 
 - [Plano de estudos](00-plano-de-estudos.md) — o mapa completo e o checklist de módulos
+- [Sistema implementado](sistema-implementado.md) — onde cada conceito do curso aparece no código
 - [Como eu ensino](como-ensinar.md) — o método das aulas
 - [Aulas](aulas.base) — todas as aulas com status

@@ -14,23 +14,42 @@ método mudar, muda aqui — não só no chat.
 
 ## Papéis
 
-- **O João escreve todo o código do projeto.** O Claude explica, passa a tarefa, revisa e
-  aponta o que melhorar.
-- Se o João pedir "escreve pra mim", o Claude confirma se é isso mesmo antes de escrever — o
-  código escrito por outra pessoa tira exatamente o que o curso está comprando.
-- Exceção: documentação do curso (`docs/curso/`, este vault), que o Claude mantém.
+> [!important] Mudança de método em 12/12/2026
+> Até 06/12/2026 a regra era: **o João escreve todo o código do projeto**. Em 12/12, com o
+> sistema atrasado em relação à data do casamento, o João decidiu, nas palavras dele: *"eu
+> quero que você implemente todo o projeto. Como eu preciso que esse projeto saia mais rápido
+> do papel, eu quero que você escreva tudo. Contudo, eu desejo continuar as aulas e aprender,
+> porém agora, também, com exemplos do que já foi implementado."*
+
+- **O Claude escreve o código do produto** (`apps/api`, `apps/web`, CI, deploy): implementa,
+  testa, verifica e documenta. Vale a mesma régua das aulas: nada é dado como pronto sem a
+  verificação rodada.
+- **As aulas continuam, e o João continua escrevendo código nelas.** O que mudou é de onde vem
+  o exemplo e o que é a tarefa: ver *Formato de uma aula*. (A divisão "produto com o Claude,
+  tarefa de aula com o João" é a leitura que o Claude fez do pedido; se o João quiser outra,
+  muda aqui.)
+- Documentação do curso (`docs/curso/`, este vault) e ADRs (`docs/adr/`): o Claude mantém.
 
 ## Formato de uma aula
 
 1. **Teoria curta**, com o *porquê* antes do *como*.
-2. **Exemplo em outro domínio, de propósito.** A 2.5 ensinou marca com `Email`, não com
-   `Centavos`: o João vê o padrão e faz a transposição sozinho. Mostrar a resposta no domínio
-   dele seria entregar a tarefa.
-   - **Nos módulos de Ruby e Rails (4 em diante), comparar com o que ele já sabe em JS/TS.** O
-     João não é iniciante em programação, só na linguagem: `attr_reader` se explica a partir
-     do getter que ele escreveu, um controller do Rails a partir do handler do `node:http`. A
-     comparação é a ponte; o exemplo continua em outro domínio.
-3. **Tarefa numerada**, para ser conferida item a item.
+2. **Exemplo tirado do sistema implementado.** Desde 12/12/2026 o exemplo de cada conceito é
+   código real do MyWedding: a aula aponta o arquivo e a linha, o João lê, roda e explica. O
+   mapa de onde cada conceito aparece está em [sistema-implementado.md](sistema-implementado.md).
+   - Antes de 12/12 a regra era o contrário (*exemplo em outro domínio, de propósito*), para o
+     João fazer a transposição sozinho. Como a resposta agora já está no repositório, a
+     transposição vira tarefa: **estender, quebrar ou reescrever** um pedaço delimitado.
+   - **Comparar com o que ele já sabe em JS/TS** continua valendo: `attr_reader` se explica a
+     partir do getter que ele escreveu, um controller do Rails a partir do handler do
+     `node:http`.
+3. **Tarefa numerada**, para ser conferida item a item. Com o código pronto, a tarefa é de
+   três tipos, do mais leve ao mais pesado:
+   - **ler e explicar:** seguir uma requisição do controller ao SQL e dizer por que cada peça
+     existe;
+   - **prova de estragar:** tirar uma proteção (uma validação, um `CHECK`, o `default_scope`, a
+     política de RLS), prever qual teste cai, rodar e conferir;
+   - **estender:** uma mudança pequena e delimitada escrita pelo João (um filtro, um campo, um
+     teste que falta), numa branch dele, revisada como sempre foi.
 4. **Verificação por comando**, com a saída esperada escrita. "Parece certo" não fecha aula.
 5. **Perguntas em voz alta só no fim do módulo**, na revisão oral de fechamento. A aula pode
    listar as perguntas que vão cair lá, mas elas não seguram a aula (decisão de 05/11/2026,
@@ -50,7 +69,8 @@ O registro de cada aula segue [como-registrar-as-aulas.md](como-registrar-as-aul
 
 ## Ritmo
 
-- Regra de ouro: **não avançar de módulo sem as tarefas do anterior feitas.**
+- Regra de ouro: **não avançar de módulo sem as tarefas do anterior feitas.** Ela vale para
+  o **aprendizado**: o código do produto pode estar adiante do módulo em que o João está.
 - Uma aula por conceito. Quando a higiene que sobrou de uma aula é grande, ela vira a próxima
   aula (foi o que aconteceu entre a 2.3 e a 2.4), em vez de inchar a atual.
 - 5 a 10 horas por semana; o [plano](00-plano-de-estudos.md) tem a expectativa de prazo.
@@ -74,8 +94,8 @@ inglês — ver [convencoes.md](convencoes.md#idiomas).
 
 1. Lê [onde-estou.md](onde-estou.md).
 2. Abre a aula atual e as pendências dela.
-3. Confere o estado real do repositório (`git log`, `pnpm typecheck` no sandbox TS, os testes
-   no container a partir do módulo 4) — a nota pode estar atrasada em relação ao código.
+3. Confere o estado real do repositório (`git log`, os testes no container, `pnpm typecheck`
+   em `apps/web`) — a nota pode estar atrasada em relação ao código.
 
 ## Ao final de cada sessão, o Claude
 

@@ -1,0 +1,165 @@
+---
+tipo: referencia
+atualizado: 2026-12-12
+aliases:
+  - Sistema implementado
+  - Mapa do código
+tags:
+  - curso
+---
+
+# O sistema implementado: mapa para as aulas
+
+Em 12/12/2026 o Claude implementou o roadmap inteiro do [README](../../README.md#roadmap), a
+pedido do João ([mudança de rota](00-plano-de-estudos.md#mudança-de-rota-12122026)). Esta nota
+é a ponte entre o código e o curso: para cada módulo, **onde está o exemplo** que a aula vai
+ler, estragar e estender. As decisões e os motivos estão nos [ADRs](../adr/), de 0002 a 0008.
+
+> [!tip] Como subir
+> `docker compose up -d`, depois `pnpm --dir apps/web dev`. O passo a passo, os comandos de
+> verificação e a produção estão no [README](../../README.md#running-it).
+
+## Mapa por módulo
+
+Caminhos a partir de `apps/api/`, salvo quando dito.
+
+### Módulo 5 — Rails API e Postgres
+
+| Conceito | Onde ler |
+|---|---|
+| Rota e namespace | `config/routes.rb` (`namespace :api { namespace :v1 }`) |
+| Controller enxuto | `app/controllers/api/v1/categories_controller.rb` (o menor CRUD completo) |
+| O que todo controller herda | `app/controllers/api/v1/base_controller.rb`: autenticação, tenant, `render_data`, `rescue_from` |
+| Erro vira resposta HTTP | os `render_*` do `base_controller.rb`: `404`, `409`, `422` com `{ error: { code, message, fields } }` |
+| JSON de saída num lugar só | `app/serializers/serialize.rb` |
+| Migration × SQL | `db/migrate/20261212101000_create_core_finance.rb` contra `db/structure.sql` |
+| Teste contra o Postgres | `test/models/database_constraints_test.rb` ([aula 5.7](modulo-05/05-7-teste-contra-o-postgres.md)) |
+| Teste de integração | `test/api/finance_api_test.rb`, com os ajudantes de `test/support/api_helpers.rb` |
+
+### Módulo 6 — Modelagem financeira no ActiveRecord
+
+| Conceito | Onde ler |
+|---|---|
+| `Money` e a divisão sem perder centavo | `app/domain/money.rb`, `app/domain/installment_plan.rb` (o `Money` é o que o João escreveu) |
+| `Money` no model | `app/models/concerns/has_money.rb` |
+| Restrição no banco × validação | `app/models/contract.rb` contra os `CHECK` do `db/structure.sql` |
+| Regra que nenhum `CHECK` expressa | `app/services/contracts/schedule.rb`: a soma das parcelas é o total |
+| Transação e trava de linha | `app/services/payments/record.rb` |
+| A mesma regra no banco | o trigger `enforce_allocation_limits()` em `db/structure.sql` |
+| Status derivado, nunca gravado | `app/domain/installment_status.rb` e o filtro em SQL do `installments_controller.rb` |
+| Muitos-para-muitos com dado no meio | `app/models/payment_allocation.rb` |
+| Evitar N+1 | `Installment.with_paid` em `app/models/installment.rb`, usado pelo `contracts_controller.rb` |
+
+### Módulo 7 — Autenticação e multi-tenant
+
+| Conceito | Onde ler |
+|---|---|
+| Senha | `has_secure_password` em `app/models/user.rb`; `authenticate_by` no `sessions_controller.rb` |
+| Sessão no servidor, cookie httpOnly | `app/models/session.rb`; `start_session` no `base_controller.rb` |
+| Conferência de `Origin` no lugar de token CSRF | `verify_origin` no `base_controller.rb` |
+| Camada 2: escopo na aplicação | `app/models/concerns/tenant_scoped.rb`, `app/models/current.rb` |
+| Camada 3: RLS | `app/tenancy/tenant.rb`; `db/migrate/support/tenant_tables.rb`; as `POLICY` do `db/structure.sql` |
+| Por que a aplicação não é superusuário | `docker/postgres/init/01-app-role.sql` (raiz); `Tenant.assert_enforceable!` |
+| A prova de que um casamento não lê o outro | `test/tenancy/tenant_isolation_test.rb`, `test/api/tenant_isolation_api_test.rb` |
+| Convite com token | `app/models/invitation.rb`, `invitation_acceptances_controller.rb` |
+
+A prova de estragar deste módulo já foi feita uma vez e vale repetir em aula: sem o
+`FORCE ROW LEVEL SECURITY` de `categories` caem 6 testes de isolamento; sem o `default_scope`,
+os 23.
+
+### Módulo 8 — React e Vite
+
+Caminhos a partir de `apps/web/src/`.
+
+| Conceito | Onde ler |
+|---|---|
+| Componente, props, estado | `pages/BudgetPage.tsx` (lista, diálogo de criar/editar, confirmação de excluir) |
+| O único lugar que chama `fetch` | `lib/api.ts` |
+| Os tipos da API, escritos à mão | `lib/types.ts`, contra o `serialize.rb` |
+| TanStack Query: leitura e escrita | `lib/hooks.ts` (`useApiQuery`, `useApiMutation`, `useSession`) |
+| Roteamento e rota protegida | `App.tsx` (`RequireSession`, `GuestOnly`, páginas carregadas sob demanda) |
+| Formulário com dinheiro | `components/ui/form.tsx` (`MoneyInput`) e `lib/money.ts`, com teste em `lib/money.test.ts` |
+| A mesma regra em duas linguagens | `lib/schedule.ts` espelha `Money#split` e `Date#>>` do Ruby |
+| Formulário difícil | `pages/PaymentsPage.tsx`: um pagamento alocado em várias parcelas |
+| Data sem fuso | `lib/dates.ts`: por que nunca `new Date("2027-01-10")` |
+
+### Módulo 9 — Relatórios e dashboard
+
+| Conceito | Onde ler |
+|---|---|
+| SQL analítico com CTE | `app/queries/reports/budget.rb`: orçado × contratado × pago |
+| Saldo calculado | `app/queries/reports/account_balances.rb` |
+| Regra pura, sem banco | `app/domain/cash_flow_projection.rb`, `yield_rate.rb`, `business_calendar.rb` |
+| A projeção montada | `app/queries/reports/cash_flow.rb`, `dashboard.rb` |
+| Gráfico | `apps/web/src/components/CashFlowChart.tsx` |
+
+### Módulo 10 — Testes, CI e deploy
+
+| Conceito | Onde ler |
+|---|---|
+| A suíte por camada | `test/domain`, `test/models`, `test/services`, `test/queries`, `test/api`, `test/tenancy` |
+| Construtores de dados de teste | `test/support/builders.rb` |
+| CI | `.github/workflows/ci.yml` (raiz) |
+| Imagem de produção | `docker/api.Dockerfile`, `docker/web.Dockerfile`, `docker/Caddyfile` (raiz) |
+| Tudo numa máquina | `compose.production.yaml`, `deploy/env.example` (raiz) |
+| Teste no navegador | `apps/web/e2e/smoke.mjs`, serviços `web` e `e2e` do `compose.yaml` |
+
+### Depois da v1
+
+| Item do roadmap | Onde ler |
+|---|---|
+| Anexos com URL pré-assinada | `app/storage/`, `attachments_controller.rb`, `apps/web/src/components/Attachments.tsx` |
+| Alertas de vencimento | `app/jobs/due_digest_job.rb`, `app/mailers/due_digest_mailer.rb`, `config/recurring.yml` |
+| CDI do Banco Central | `app/clients/bcb/sgs_client.rb`, `app/jobs/cdi_sync_job.rb`, `app/queries/reports/cdi.rb` |
+| Log de auditoria | `app/models/concerns/auditable.rb` e o trigger de `audit_events` |
+| Extrato e conciliação | `app/domain/statements/`, `app/services/statements/` |
+| Área pública | `app/controllers/api/v1/public/weddings_controller.rb`, `apps/web/src/pages/public/` |
+
+## Erros da implementação
+
+A regra do curso vale também para o código que o Claude escreveu: **erro entra no registro.**
+Cada um destes é uma aula pronta.
+
+- **Coluna com nome de método.** `payments.method` e `statement_imports.format` colidem com
+  `Object#method` e `Kernel#format`. Viraram `payment_method` e `file_format` antes do primeiro
+  uso.
+- **Savepoint.** Um erro do banco capturado dentro de `Tenant.with` deixava a transação
+  abortada, e toda consulta seguinte falhava. Os serviços passaram a abrir
+  `transaction(requires_new: true)`; nos testes, o ajudante `assert_violates` faz o mesmo.
+- **Postgres 18 e `ON DELETE RESTRICT`.** O erro vem como `PG::RestrictViolation`, que o Rails
+  não traduz para `InvalidForeignKey`. As chaves viraram `NO ACTION` e o `base_controller`
+  trata o caso.
+- **`render_data(url: ...)`.** O hash era engolido como argumentos nomeados do método. Chaves
+  explícitas, `render_data({ url: ... })`, resolvem.
+- **Assinatura sem o tamanho.** O SDK da AWS não assina o `Content-Length` por padrão; sem
+  `whitelist_headers`, a URL aceitaria um arquivo de qualquer tamanho. Foi um teste contra o
+  MinIO de verdade que mostrou, não o teste com o adaptador em memória.
+- **Rails 8 e `db:migrate` em banco vazio.** Ele carrega o `structure.sql` em vez de rodar as
+  migrations. Editou migration em desenvolvimento, apague o arquivo antes.
+- **Namespace que faz sombra.** Um `Api::V1::Reports` esconderia o `Reports` das consultas.
+  Ficou um `ReportsController` só, chamando `::Reports`.
+- **Variável de ambiente vazia é verdadeira.** `ENV["X"] || ENV["Y"]` não cai para `Y` quando
+  `X=""`, que é o que um `.env` com a linha em branco produz. Entrou `.presence`.
+- **`account_id` no `permit`.** O Brakeman 8.1.1 passou a acusar. Não havia vazamento (a chave
+  composta e a RLS recusavam), mas a resposta era um erro de banco. Agora o controller faz
+  `Account.find`, que passa pelo escopo do casamento e responde `404`.
+- **Ruby com falha de segurança.** O mesmo Brakeman acusou o Ruby 4.0.7; a causa confere e a
+  imagem foi para a 4.0.10 ([convenção](convencoes.md#a-versão-do-ruby-acompanha-as-correções-de-segurança)).
+- **`typescript-eslint` e TypeScript 7.** Não são compatíveis ainda; o `apps/web` fixa o
+  TypeScript 6.
+- **`localhost` no Windows.** O Vite escutava só em `::1` (IPv6). O `vite.config.ts` passou a
+  fixar `127.0.0.1`, para o servidor e para o destino do proxy.
+- **Um teste meu estava errado, não o código.** Esperava que um pagamento com data anterior ao
+  saldo conferido alterasse o saldo. Não altera: o saldo conferido já o inclui.
+- **O mesmo erro, de novo, no teste de navegador.** Conta criada com saldo de hoje, pagamento
+  de hoje, e o teste esperando o saldo cair. A regra é a mesma: o saldo conferido de um dia já
+  inclui o que saiu naquele dia. Errar duas vezes no mesmo ponto diz que a regra não é óbvia;
+  está nas pendências de [onde-estou](onde-estou.md#pendências-abertas) para o João decidir.
+- **Teste verde, tela errada.** As 25 verificações do navegador passaram com "R$ 32.570,…"
+  no painel do celular: o componente `Stat` cortava o valor com reticências. Dinheiro cortado
+  é dado errado na tela. O `Stat` agora ajusta o tamanho da letra à coluna
+  (`components/ui/layout.tsx`), e o teste confere que nenhum valor fica cortado.
+- **O Rails de desenvolvimento recusa nomes de host desconhecidos.** Dentro da rede do Docker
+  o navegador chamava `http://web:5173` e a API respondia `403`: em desenvolvimento ela só
+  atende `localhost`, `*.localhost`, `*.test` e IPs. O serviço `web` do Compose ganhou o
+  apelido `web.test`.

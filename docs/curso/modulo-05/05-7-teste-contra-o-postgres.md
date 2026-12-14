@@ -163,6 +163,40 @@ docker compose run --rm api sh -c 'bin/rails zeitwerk:check && bin/rails test &&
 
 `All is good!`, `0 failures, 0 errors` e `no offenses detected`.
 
+## Reapontada em 12/12/2026
+
+> [!important] A tarefa acima vale na `main`; na branch da implementação, vale esta
+> Em 12/12/2026 o sistema foi implementado inteiro pelo Claude
+> ([mudança de rota](../00-plano-de-estudos.md#mudança-de-rota-12122026)). O
+> `test/models/contract_test.rb` e o `db/schema.rb` que a tarefa original cita não existem mais
+> nessa branch: o esquema agora é `db/structure.sql` e os testes de restrição estão em
+> `test/models/database_constraints_test.rb`. A teoria da aula continua valendo palavra por
+> palavra; o que muda é que o exemplo já está escrito.
+
+A mesma aula, no formato novo (ler, estragar, estender):
+
+1. **Ler.** Abra `apps/api/test/models/database_constraints_test.rb`. Explique no chat:
+   por que `update_column` e não `update`? O que o `assert_violates` confere além de "deu
+   erro"? Por que ele abre uma transação com `requires_new: true` em volta do bloco? (Pista:
+   o teste inteiro já roda dentro de uma transação, e o Postgres aborta a transação no
+   primeiro erro.)
+2. **Estragar.** Em `apps/api/db/structure.sql`, apague a restrição
+   `contracts_total_cents_check`. Antes de rodar, escreva qual teste cai e se cai com `F` ou
+   `E`. Rode `bin/rails test test/models/database_constraints_test.rb` e confira. Depois,
+   `git restore apps/api/db/structure.sql` e rode de novo, verde.
+3. **Estragar de novo, uma camada acima.** Tire a linha `validates :total_cents` de
+   `app/models/contract.rb`. Quais testes caem agora, e por que **não** é o do item 2?
+4. **Estender.** Escolha em `db/structure.sql` uma restrição `CHECK` que ainda não tem teste
+   em `database_constraints_test.rb` e escreva o teste dela, numa branch sua. Faça a prova de
+   estragar do seu teste.
+5. **Commit:** `test:`, com a verificação passando antes.
+
+Verificação:
+
+```bash
+docker compose exec api sh -c 'bin/rails zeitwerk:check && bin/rails test && bin/rubocop'
+```
+
 ## Depois da aula: revisão oral do módulo
 
 Com a 5.7 fechada, o módulo 5 termina na

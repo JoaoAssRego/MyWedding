@@ -15,6 +15,13 @@ Postgres, com os mesmos casos de teste da [aula 3.3](../modulo-03/03-3-async-e-t
 aplicação Rails de verdade.
 **Status:** em andamento — [aula 5.6](05-6-post-e-validacao.md) concluída em 06/12/2026; [aula 5.7](05-7-teste-contra-o-postgres.md) passada em 06/12/2026.
 
+> [!important] 12/12/2026 — o alvo da aula 5.7 mudou
+> O sistema foi implementado inteiro pelo Claude ([mudança de rota](../00-plano-de-estudos.md#mudança-de-rota-12122026)).
+> Na branch da implementação, o `ContractsController` das aulas 5.3 a 5.6 deu lugar à API
+> completa em `/api/v1`, e o `db/schema.rb` ao `db/structure.sql`. O código que o João escreveu
+> até a 5.6 continua na `main`. A [aula 5.7](05-7-teste-contra-o-postgres.md) foi reapontada
+> para os testes que agora existem; a revisão oral do módulo segue valendo.
+
 ## Por que começar pelo Rack
 
 O módulo 3 fez à mão o que um framework faz: abrir a porta, ler a URL, escolher a função,
