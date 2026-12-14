@@ -51,6 +51,8 @@ module MyWedding
     # Origins allowed to send state-changing requests with the session cookie.
     config.x.web_origins = ENV.fetch("WEB_ORIGIN", "http://localhost:5173").split(",").map(&:strip)
     config.x.allow_signup = ENV.fetch("ALLOW_SIGNUP", "true") == "true"
+    # The secret a scheduler sends to run the daily jobs (Api::CronController).
+    config.x.cron_secret = ENV["CRON_SECRET"].presence
     config.x.mail_from = ENV.fetch("MAIL_FROM", "MyWedding <no-reply@mywedding.localhost>")
 
     # .presence: a variable set to "" (a blank line in an env file) means "not set".

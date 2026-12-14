@@ -1,4 +1,7 @@
-# Daily schedule, in the application time zone (America/Sao_Paulo).
+# Daily schedule, in the application time zone (America/Sao_Paulo). Solid
+# Queue runs it where one process stays up (SOLID_QUEUE_IN_PUMA). On a host
+# that stops the container between requests, the platform's cron calls
+# Api::CronController instead: see apps/api/vercel.json.
 default: &default
   cdi_sync:
     class: CdiSyncJob

@@ -8,6 +8,9 @@ Rails.application.routes.draw do
   match "health", via: :all, to: "health#method_not_allowed"
 
   namespace :api do
+    # The daily jobs, for a scheduler that calls URLs (Api::CronController).
+    get "cron/:task", to: "cron#run"
+
     namespace :v1 do
       # Accounts and access
       post "signup", to: "registrations#create"
