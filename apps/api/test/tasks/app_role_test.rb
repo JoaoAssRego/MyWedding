@@ -1,19 +1,19 @@
 require "test_helper"
 
-# Runs against the real server, as the superuser a managed database hands out.
+# Runs against the real server: as its superuser, and as an administrator that
+# is not one, which is what a managed database (Supabase) hands out.
 class AppRoleTest < ActiveSupport::TestCase
   self.use_transactional_tests = false
-
 
   setup do
     app = URI.parse(ENV.fetch("DATABASE_URL"))
     @host = "#{app.host}:#{app.port || 5432}"
     # The superuser of compose.yaml and of the CI service.
     @admin_url = ENV.fetch("TEST_DATABASE_ADMIN_URL", "postgres://postgres:postgres@#{@host}/postgres")
-    drop_role
+    clean_up
   end
 
-  teardown { drop_role }
+  teardown { clean_up }
 
   test "creates a login role that is not a superuser and does not bypass row level security" do
     result = AppRole.ensure!(admin_url: @admin_url, app_url: "postgres://#{role}:first-secret@#{@host}")
@@ -43,7 +43,46 @@ class AppRoleTest < ActiveSupport::TestCase
 
   test "refuses to let the application connect as the superuser itself" do
     error = assert_raises(ArgumentError) { AppRole.ensure!(admin_url: @admin_url, app_url: @admin_url) }
-    assert_match(/must not connect as a superuser/, error.message)
+    assert_match(/must not connect as the administrator/, error.message)
+  end
+
+  # --- an administrator that is not a superuser ------------------------------
+
+  test "works for an administrator that is not a superuser, the first time and the next ones" do
+    create_limited_admin
+    first = AppRole.ensure!(admin_url: limited_admin_url, app_url: "postgres://#{role}:first-secret@#{@host}")
+    second = AppRole.ensure!(admin_url: limited_admin_url, app_url: "postgres://#{role}:second-secret@#{@host}")
+
+    assert first.created
+    assert_not second.created
+    assert_equal({ "rolcanlogin" => true, "rolcreatedb" => true, "rolsuper" => false, "rolbypassrls" => false }, attributes)
+    assert connect_as("second-secret") { |connection| connection.exec("SELECT 1").ntuples == 1 }
+  end
+
+  test "in a database that already exists, the role may create its tables and gets nothing else" do
+    create_limited_admin
+    connect(user: limited_admin, password: "admin-secret") { |connection| connection.exec("CREATE DATABASE #{database}") }
+
+    AppRole.ensure!(admin_url: limited_admin_url, app_url: "postgres://#{role}:first-secret@#{@host}/#{database}")
+
+    assert_equal({ "rolcanlogin" => true, "rolcreatedb" => false, "rolsuper" => false, "rolbypassrls" => false }, attributes)
+    connect_as("first-secret", dbname: database) do |connection|
+      connection.exec("CREATE TABLE public.things (id bigint PRIMARY KEY)")
+      assert_equal role, connection.exec("SELECT tableowner FROM pg_tables WHERE tablename = 'things'").getvalue(0, 0)
+    end
+  end
+
+  # --- behind a connection pooler --------------------------------------------
+
+  test "drops the pooler's tenant suffix from the login to find the role's name" do
+    assert_equal "my_wedding",
+      AppRole.role_name(login: "my_wedding.abcd1234", admin_login: "postgres.abcd1234", admin_role: "postgres")
+  end
+
+  test "leaves the login alone when the administrator's login has no suffix" do
+    assert_equal "my_wedding", AppRole.role_name(login: "my_wedding", admin_login: "postgres", admin_role: "postgres")
+    assert_equal "first.last", AppRole.role_name(login: "first.last", admin_login: "postgres", admin_role: "postgres")
+    assert_equal "my_wedding", AppRole.role_name(login: "my_wedding", admin_login: "someone", admin_role: "postgres")
   end
 
   test "refuses a DATABASE_URL without a role or a password" do
@@ -60,16 +99,37 @@ class AppRoleTest < ActiveSupport::TestCase
     "mw_app_role_test_#{Process.pid}"
   end
 
-  def admin
-    connection = PG.connect(@admin_url)
-    yield connection
-  ensure
-    connection&.close
+  # What a managed database hands out: it creates roles and databases and
+  # bypasses row level security, but it is not a superuser.
+  def limited_admin
+    "mw_app_role_admin_#{Process.pid}"
   end
 
-  def connect_as(password)
-    connection = PG.connect(host: URI.parse(@admin_url).host, port: URI.parse(@admin_url).port || 5432,
-      dbname: "postgres", user: role, password: password)
+  def limited_admin_url
+    "postgres://#{limited_admin}:admin-secret@#{@host}/postgres"
+  end
+
+  def database
+    "mw_app_role_db_#{Process.pid}"
+  end
+
+  def create_limited_admin
+    admin do |connection|
+      connection.exec("CREATE ROLE #{limited_admin} LOGIN PASSWORD 'admin-secret' CREATEROLE CREATEDB BYPASSRLS")
+    end
+  end
+
+  def admin(&)
+    connect(url: @admin_url, &)
+  end
+
+  def connect_as(password, dbname: "postgres", &)
+    connect(user: role, password: password, dbname: dbname, &)
+  end
+
+  def connect(url: nil, **options)
+    uri = URI.parse(@admin_url)
+    connection = url ? PG.connect(url) : PG.connect(host: uri.host, port: uri.port || 5432, dbname: "postgres", **options)
     yield connection
   ensure
     connection&.close
@@ -84,7 +144,12 @@ class AppRoleTest < ActiveSupport::TestCase
     end
   end
 
-  def drop_role
-    admin { |connection| connection.exec("SET client_min_messages = warning; DROP ROLE IF EXISTS #{role}") }
+  def clean_up
+    admin do |connection|
+      connection.exec("SET client_min_messages = warning")
+      connection.exec("DROP DATABASE IF EXISTS #{database} WITH (FORCE)")
+      connection.exec("DROP ROLE IF EXISTS #{role}")
+      connection.exec("DROP ROLE IF EXISTS #{limited_admin}")
+    end
   end
 end

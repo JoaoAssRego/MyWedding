@@ -1,5 +1,5 @@
 namespace :db do
-  desc "Create the role the application connects as (needs DATABASE_ADMIN_URL, a superuser connection)"
+  desc "Create the role the application connects as (needs DATABASE_ADMIN_URL, the administrator's connection)"
   task :app_role do
     admin_url = ENV["DATABASE_ADMIN_URL"].to_s
     if admin_url.empty?
