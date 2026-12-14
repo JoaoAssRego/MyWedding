@@ -59,7 +59,9 @@ administrador** do banco, a **senha da aplicação** no banco e o **`CRON_SECRET
 
 1. Criar a conta em <https://supabase.com> e um projeto novo, no plano **Free**.
    - **Database password:** a senha do administrador gerada acima.
-   - **Region:** a mais próxima (São Paulo, se houver).
+   - **Region:** perto de onde a **API** roda, não de onde você está: cada tela faz várias
+     consultas ao banco, e é a API que as faz. A Vercel roda no leste dos EUA por padrão,
+     então `us-east-1` ou `us-east-2`. (O projeto do João foi criado em `us-east-2`.)
 2. Conferir a **versão do Postgres** do projeto (nas configurações do banco). Tem de ser
    **17 ou mais nova**: o esquema usa um comando que não existe antes da 17.
 3. Clicar em **Connect** e copiar os dados do **Session pooler** (não o "Direct connection",
@@ -169,12 +171,26 @@ No projeto da **API**, em **Settings → Environment Variables**:
   ([ADR 0010](../adr/0010-hosting-on-vercel-and-supabase.md)). Sem efeito para duas pessoas;
   precisa ser resolvido antes de mandar a página de convidados para a lista.
 
+## Registro do primeiro deploy
+
+- **14/12/2026: a API caía em toda rota com `500 FUNCTION_INVOCATION_FAILED`,** em cerca de 3
+  segundos. Os logs do projeto na Vercel (menu **Logs**) mostraram
+  `password authentication failed for user "postgres"` vindo de `db:app_role`: a senha em
+  `DATABASE_ADMIN_URL` não era a "Database password" do projeto no Supabase. O erro da Vercel
+  é genérico; a causa só aparece nos logs, e o plano Hobby os guarda por uma hora.
+- O mesmo registro confirmou o que não tinha sido testado: a Vercel roda o container de
+  `Dockerfile.vercel`, entrega as variáveis de ambiente e alcança o pooler do Supabase por
+  IPv4. O aviso `/root is not writable` nos logs é inofensivo.
+- Cada visita com a senha errada vira uma tentativa de login recusada no banco. Enquanto o
+  erro durar, não ficar recarregando a página.
+
 ## Quando algo der errado
 
 | Sintoma | Onde olhar |
 |---|---|
 | A Vercel não reconhece a API como Container | Conferir se o **Root Directory** é `apps/api`. Se for, escolher o preset **Container** nas configurações de build do projeto. |
 | A API não sobe e o log fala em porta | Falta a variável `PORT` = `3000`. |
+| Toda rota responde `500 FUNCTION_INVOCATION_FAILED` | O container caiu ao iniciar. O motivo está em **Logs**, no projeto da API. |
 | `password authentication failed` ou `Tenant or user not found` | Usuário, senha ou `CODIGO` errados num dos endereços. Logo depois de criar o usuário, o pooler pode levar um instante para conhecê-lo: abrir `/up` de novo. |
 | A senha da aplicação mudou | Recolocar `DATABASE_ADMIN_URL` por um deploy: a subida acerta a senha do usuário. |
 | Erro ao carregar o esquema, perto de `transaction_timeout` | O Postgres é anterior ao 17. |

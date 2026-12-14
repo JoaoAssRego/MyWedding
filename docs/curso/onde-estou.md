@@ -123,9 +123,13 @@ Corrigido em `f438bca`; a execução seguinte passou inteira, API e web.
 Do sistema (12/12/2026):
 
 - [ ] **Deploy na Vercel e no Supabase**: seguir o [passo a passo](deploy-vercel-supabase.md).
-  As plataformas de verdade não foram testadas, só a imagem, localmente; o pooler do
-  Supabase, o Cron da Vercel e o envio de anexos são os pontos mais prováveis de ajuste.
-- [ ] Trocar o endereço de exemplo em `apps/web/vercel.json` pelo do projeto da API.
+  Em andamento desde 14/12/2026. Feito: projeto no Supabase (`us-east-2`) e projeto da API na
+  Vercel (`https://my-wedding-phi-lyart.vercel.app`), cujo endereço já está em
+  `apps/web/vercel.json`. O container sobe e alcança o pooler; a primeira subida caiu porque
+  o Supabase recusou a senha do administrador em `DATABASE_ADMIN_URL`
+  ([registro](deploy-vercel-supabase.md#registro-do-primeiro-deploy)). Falta: a API responder
+  em `/up`, o projeto da web, e ligar os dois. O Cron da Vercel e o envio de anexos seguem
+  sem teste.
 - [ ] Depois do primeiro acesso: apagar `DATABASE_ADMIN_URL`, `ALLOW_SIGNUP=false`, conferir
   os grants no SQL Editor, e mais tarde anexos (Supabase Storage), SMTP e backup do banco.
 - [ ] Antes de mandar a página de convidados para a lista: o limite de tentativas fica fraco
