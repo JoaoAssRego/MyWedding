@@ -1,28 +1,21 @@
+# What was agreed with a vendor. The installments are rows of their own, and
+# their amounts always add up to total_cents — Contracts::Schedule is the only
+# place that writes them, and it checks the sum inside the same transaction.
 class Contract < ApplicationRecord
-  validates :vendor, presence: true
-  validates :total_cents, numericality: {
-    only_integer: true, greater_than_or_equal_to: 0
-  }
-  validates :installment_count, numericality: {
-    only_integer: true, greater_than_or_equal_to: 1
-  }
-  validate :total_cents_covers_installment_count
+  include TenantScoped
+  include Auditable
+  include HasMoney
 
-  def total
-    Money.from_cents(total_cents)
-  end
+  belongs_to :vendor
+  belongs_to :category
+  has_many :installments, -> { order(:number) }, dependent: :destroy, inverse_of: :contract
+  has_many :attachments, dependent: :restrict_with_error
 
-  def installments
-    total.split(installment_count).map.with_index(1) do |amount, number|
-      Installment.new(number: number, amount: amount)
-    end
-  end
+  money :total
 
-  private
+  validates :description, presence: true, length: { maximum: 200 }
+  validates :total_cents, numericality: { only_integer: true, greater_than: 0, less_than_or_equal_to: MAX_CENTS }
+  validates :notes, length: { maximum: 5000 }
 
-  def total_cents_covers_installment_count
-    return if total_cents.nil? || installment_count.nil?
-
-    errors.add(:total_cents, "must cover installment count") if total_cents < installment_count
-  end
+  def audit_summary = description
 end

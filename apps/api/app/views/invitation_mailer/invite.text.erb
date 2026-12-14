@@ -1,0 +1,5 @@
+<%= @inviter.name %> convidou você para ajudar a organizar as finanças de <%= @wedding.name %>.
+
+Aceite o convite: <%= @url %>
+
+O convite vale até <%= l(@invitation.expires_at.to_date) %>. Se você não esperava este e-mail, pode ignorá-lo.

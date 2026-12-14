@@ -1,0 +1,25 @@
+<h1 style="font-size:20px;margin:0 0 4px;"><%= @wedding.name %></h1>
+<p style="margin:0 0 24px;color:#6b625b;">Parcelas que pedem atenção em <%= l(@today) %></p>
+
+<% [ [ "Em atraso", @overdue, "#b3261e" ], [ "A vencer", @upcoming, "#2b2623" ] ].each do |title, installments, color| %>
+  <% next if installments.empty? %>
+  <h2 style="font-size:15px;margin:24px 0 8px;color:<%= color %>;"><%= title %></h2>
+  <table style="width:100%;border-collapse:collapse;font-size:14px;">
+    <% installments.each do |installment| %>
+      <tr>
+        <td style="padding:8px 0;border-top:1px solid #ece7e1;">
+          <strong><%= installment.contract.vendor.name %></strong><br>
+          <span style="color:#6b625b;"><%= installment.contract.description %> · parcela <%= installment.number %></span>
+        </td>
+        <td style="padding:8px 0;border-top:1px solid #ece7e1;text-align:right;white-space:nowrap;">
+          <%= brl(installment.remaining_cents) %><br>
+          <span style="color:#6b625b;"><%= l(installment.due_on) %></span>
+        </td>
+      </tr>
+    <% end %>
+  </table>
+<% end %>
+
+<p style="margin:24px 0 0;">
+  <a href="<%= @url %>" style="background:#7a4b3a;color:#ffffff;text-decoration:none;padding:12px 20px;border-radius:8px;display:inline-block;">Ver parcelas</a>
+</p>

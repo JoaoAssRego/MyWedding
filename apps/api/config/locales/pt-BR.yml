@@ -1,0 +1,117 @@
+# Names and messages of this application. The generic pt-BR translations
+# (dates, numbers, the standard validation messages) come from rails-i18n.
+pt-BR:
+  errors:
+    messages:
+      invalid_slug: "aceita apenas letras minúsculas, números e hífens"
+      already_invited: "já tem um convite pendente"
+      already_member: "já participa deste casamento"
+      in_the_future: "não pode ser no futuro"
+      unsupported_type: "não é um tipo de arquivo aceito (PDF, JPG, PNG, WEBP ou HEIC)"
+      single_owner: "O anexo precisa pertencer a um contrato ou a um pagamento"
+      exceeds_party: "não pode passar do tamanho do convite"
+  activerecord:
+    models:
+      account: "Conta"
+      account_entry: "Lançamento"
+      attachment: "Anexo"
+      balance_snapshot: "Saldo"
+      budget_line: "Linha de orçamento"
+      category: "Categoria"
+      contract: "Contrato"
+      guest: "Convidado"
+      installment: "Parcela"
+      invitation: "Convite"
+      payment: "Pagamento"
+      statement_import: "Extrato"
+      user: "Usuário"
+      vendor: "Fornecedor"
+      wedding: "Casamento"
+    attributes:
+      defaults: &defaults
+        name: "Nome"
+        email: "E-mail"
+        description: "Descrição"
+        notes: "Observações"
+        amount_cents: "Valor"
+        category: "Categoria"
+        vendor: "Fornecedor"
+        account: "Conta"
+        contract: "Contrato"
+        payment: "Pagamento"
+        wedding: "Casamento"
+        kind: "Tipo"
+      user:
+        <<: *defaults
+        password: "Senha"
+      wedding:
+        <<: *defaults
+        slug: "Endereço da página"
+        wedding_date: "Data do casamento"
+        alert_days_ahead: "Antecedência dos alertas"
+        manual_cdi_annual_bps: "CDI manual"
+        public_headline: "Título da página"
+        public_message: "Mensagem da página"
+        venue_name: "Local"
+        venue_address: "Endereço do local"
+      invitation:
+        <<: *defaults
+        role: "Papel"
+      category:
+        <<: *defaults
+        contracts: "Contratos"
+      budget_line:
+        <<: *defaults
+        planned_cents: "Valor planejado"
+      vendor:
+        <<: *defaults
+        contact_name: "Contato"
+        phone: "Telefone"
+        document: "CPF/CNPJ"
+        contracts: "Contratos"
+      contract:
+        <<: *defaults
+        total_cents: "Total"
+        signed_on: "Data de assinatura"
+        attachments: "Anexos"
+      installment:
+        <<: *defaults
+        number: "Número"
+        due_on: "Vencimento"
+        payment_allocations: "Pagamentos"
+      account:
+        <<: *defaults
+        institution: "Instituição"
+        yield_kind: "Rendimento"
+        yield_rate_bps: "Taxa"
+        monthly_contribution_cents: "Aporte mensal"
+        account_entries: "Lançamentos"
+        payments: "Pagamentos"
+        statement_imports: "Extratos"
+      account_entry:
+        <<: *defaults
+        occurred_on: "Data"
+      balance_snapshot:
+        <<: *defaults
+        observed_on: "Data"
+        balance_cents: "Saldo"
+        note: "Observação"
+      payment:
+        <<: *defaults
+        paid_on: "Data do pagamento"
+        payment_method: "Forma de pagamento"
+        attachments: "Anexos"
+      attachment:
+        <<: *defaults
+        filename: "Nome do arquivo"
+        content_type: "Tipo do arquivo"
+        byte_size: "Tamanho"
+      guest:
+        <<: *defaults
+        phone: "Telefone"
+        group_name: "Grupo"
+        party_size: "Tamanho do convite"
+        rsvp_status: "Resposta"
+        confirmed_count: "Confirmados"
+        invite_code: "Código do convite"
+        message: "Mensagem"

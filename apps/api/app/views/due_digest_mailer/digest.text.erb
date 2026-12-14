@@ -1,0 +1,11 @@
+<%= @wedding.name %> — parcelas que pedem atenção em <%= l(@today) %>
+
+<% [ [ "EM ATRASO", @overdue ], [ "A VENCER", @upcoming ] ].each do |title, installments| -%>
+<% next if installments.empty? -%>
+<%= title %>
+<% installments.each do |installment| -%>
+- <%= l(installment.due_on) %>  <%= brl(installment.remaining_cents) %>  <%= installment.contract.vendor.name %> (<%= installment.contract.description %>, parcela <%= installment.number %>)
+<% end -%>
+
+<% end -%>
+Ver parcelas: <%= @url %>

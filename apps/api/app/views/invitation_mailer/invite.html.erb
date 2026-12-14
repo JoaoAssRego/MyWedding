@@ -1,0 +1,6 @@
+<h1 style="font-size:20px;margin:0 0 16px;">Você foi convidado</h1>
+<p><%= @inviter.name %> convidou você para ajudar a organizar as finanças de <strong><%= @wedding.name %></strong>.</p>
+<p style="margin:24px 0;">
+  <a href="<%= @url %>" style="background:#7a4b3a;color:#ffffff;text-decoration:none;padding:12px 20px;border-radius:8px;display:inline-block;">Aceitar convite</a>
+</p>
+<p style="font-size:13px;color:#6b625b;">O convite vale até <%= l(@invitation.expires_at.to_date) %>. Se você não esperava este e-mail, pode ignorá-lo.</p>

@@ -39,4 +39,10 @@ Rails.application.configure do
 
   # Raise error when a before_action's only/except options reference missing actions.
   config.action_controller.raise_on_missing_callback_actions = true
+
+  # Deliveries are collected in ActionMailer::Base.deliveries.
+  config.action_mailer.delivery_method = :test
+
+  # Jobs run only when a test asks for them (perform_enqueued_jobs).
+  config.active_job.queue_adapter = :test
 end

@@ -1,23 +1,33 @@
 source "https://rubygems.org"
 
-# Bundle edge Rails instead: gem "rails", github: "rails/rails", branch: "main"
 gem "rails", "~> 8.1.4", ">= 8.1.4.1"
 # Use postgresql as the database for Active Record
 gem "pg", "~> 1.1"
 # Use the Puma web server [https://github.com/puma/puma]
 gem "puma", ">= 5.0"
 
-# Use Active Model has_secure_password [https://guides.rubyonrails.org/active_model_basics.html#securepassword]
-# gem "bcrypt", "~> 3.1.7"
+# has_secure_password
+gem "bcrypt", "~> 3.1"
+
+# Background jobs and the daily schedule (due date digest, CDI sync), stored in Postgres
+gem "solid_queue", "~> 1.2"
+
+# Presigned uploads to S3-compatible storage (MinIO locally, R2 in production)
+gem "aws-sdk-s3", "~> 1.190", require: false
+# aws-sdk-core needs an XML parser; rexml stopped being a default gem in Ruby 3.0
+gem "rexml", "~> 3.4"
+
+# Bank statement import. csv stopped being a default gem in Ruby 3.4
+gem "csv", "~> 3.3"
+
+# pt-BR translations for validation messages, dates and numbers
+gem "rails-i18n", "~> 8.0"
 
 # Windows does not include zoneinfo files, so bundle the tzinfo-data gem
 gem "tzinfo-data", platforms: %i[ windows jruby ]
 
 # Reduces boot times through caching; required in config/boot.rb
 gem "bootsnap", require: false
-
-# Use Rack CORS for handling Cross-Origin Resource Sharing (CORS), making cross-origin Ajax possible
-# gem "rack-cors"
 
 group :development, :test do
   # See https://guides.rubyonrails.org/debugging_rails_applications.html#debugging-with-the-debug-gem

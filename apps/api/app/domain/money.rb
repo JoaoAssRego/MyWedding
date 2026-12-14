@@ -17,6 +17,10 @@ class Money
     new(cents)
   end
 
+  def self.zero
+    new(0)
+  end
+
   private_class_method :new
 
   def +(other)
