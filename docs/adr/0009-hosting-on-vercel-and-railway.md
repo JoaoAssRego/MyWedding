@@ -1,6 +1,7 @@
 # 9. Hosting: the web app on Vercel, the API and Postgres on Railway
 
-- **Status:** accepted
+- **Status:** superseded by [ADR 0010](0010-hosting-on-vercel-and-supabase.md) on the same day: the Railway
+  plan could not be subscribed to, and the system has to cost nothing to run
 - **Date:** 2026-12-13
 
 ## Context

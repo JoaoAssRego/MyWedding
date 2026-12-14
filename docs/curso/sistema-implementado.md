@@ -100,9 +100,9 @@ Caminhos a partir de `apps/web/src/`.
 | A suíte por camada | `test/domain`, `test/models`, `test/services`, `test/queries`, `test/api`, `test/tenancy` |
 | Construtores de dados de teste | `test/support/builders.rb` |
 | CI | `.github/workflows/ci.yml` (raiz) |
-| Imagem de produção | `apps/api/Dockerfile`; `docker/web.Dockerfile`, `docker/Caddyfile` (raiz) |
+| Imagem de produção | `apps/api/Dockerfile.vercel`; `docker/web.Dockerfile`, `docker/Caddyfile` (raiz) |
 | Tudo numa máquina | `compose.production.yaml`, `deploy/env.example` (raiz) |
-| Vercel + Railway | `apps/web/vercel.json`, `app/tenancy/app_role.rb`, [o guia](deploy-vercel-railway.md) |
+| Vercel + Supabase | `apps/api/Dockerfile.vercel`, `apps/api/vercel.json`, `apps/web/vercel.json`, `app/tenancy/app_role.rb`, `app/controllers/api/cron_controller.rb`, `config/initializers/prepare_database.rb`, [o guia](deploy-vercel-supabase.md) |
 | Teste no navegador | `apps/web/e2e/smoke.mjs`, serviços `web` e `e2e` do `compose.yaml` |
 
 ### Depois da v1
@@ -171,6 +171,20 @@ Cada um destes é uma aula pronta.
   e não adiantou: a classe é carregada **antes** de os processos serem criados, então todos
   herdavam o mesmo valor. Virou um método. Sozinho, o arquivo de teste passava; só a suíte
   inteira mostrou.
+- **Administrador que não é superusuário.** A primeira versão do `AppRole` rodava sempre
+  `ALTER ROLE ... NOSUPERUSER NOBYPASSRLS`, e só tinha sido testada contra o superusuário do
+  Postgres local. No Supabase o administrador não é superusuário, e o Postgres recusa o
+  comando só por ele mencionar o atributo: `Only roles with the SUPERUSER attribute may change
+  the SUPERUSER attribute`. Agora o comando só nomeia o que precisa mudar, e os testes rodam
+  também com um administrador limitado.
+- **Escolha de hospedagem refeita duas vezes no mesmo dia.** Railway (pago, não deu para
+  assinar), depois Neon, depois Supabase. Na comparação eu tinha descartado o Supabase pela
+  pausa por inatividade sem notar que o job diário do próprio sistema a evita; foi a pergunta
+  do João que fez rever. Ficou a lição de conferir o motivo do descarte contra o que o sistema
+  já faz.
+- **Cookie `Secure` em teste por HTTP.** Na simulação, as chamadas autenticadas voltaram `401`
+  porque o `curl` não guarda nem reenvia cookie `Secure` numa conexão sem TLS. O sistema estava
+  certo; o teste é que precisava mandar o cookie à mão.
 - **O Rails de desenvolvimento recusa nomes de host desconhecidos.** Dentro da rede do Docker
   o navegador chamava `http://web:5173` e a API respondia `403`: em desenvolvimento ela só
   atende `localhost`, `*.localhost`, `*.test` e IPs. O serviço `web` do Compose ganhou o

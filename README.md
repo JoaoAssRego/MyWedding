@@ -162,12 +162,14 @@ docker compose --env-file deploy/.env -f compose.production.yaml up -d --build
 ```
 
 The other way, and the one chosen for the first deploy
-([ADR 0009](docs/adr/0009-hosting-on-vercel-and-railway.md)), needs no server: **Vercel**
-serves `apps/web` and forwards `/api` to the API container on **Railway**, next to a managed
-Postgres. The browser still sees a single origin. [`apps/web/vercel.json`](apps/web/vercel.json)
-and [`apps/api/Dockerfile`](apps/api/Dockerfile) are all the repository holds for it; the
-steps are in [`docs/curso/deploy-vercel-railway.md`](docs/curso/deploy-vercel-railway.md)
-(in Portuguese).
+([ADR 0010](docs/adr/0010-hosting-on-vercel-and-supabase.md)), needs no server and costs
+nothing: two **Vercel** projects, one serving `apps/web` and one running the API container
+from [`apps/api/Dockerfile.vercel`](apps/api/Dockerfile.vercel), and a **Supabase** project
+for Postgres and attachments. The web project forwards `/api` to the API, so the browser
+still sees a single origin. The API's container is stopped when idle, so the daily jobs are
+called by Vercel Cron ([`apps/api/vercel.json`](apps/api/vercel.json)) instead of running
+inside Puma. The steps are in
+[`docs/curso/deploy-vercel-supabase.md`](docs/curso/deploy-vercel-supabase.md) (in Portuguese).
 
 ## Roadmap
 

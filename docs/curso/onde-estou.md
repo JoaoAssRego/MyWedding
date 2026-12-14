@@ -44,18 +44,18 @@ O que existe (o mapa completo está em [sistema-implementado.md](sistema-impleme
 - **Isolamento entre casamentos em três camadas**, a última no Postgres (RLS), com a aplicação
   conectando como um papel que não é superusuário.
 - **Web React** em `apps/web`: 16 telas, em português.
-- **CI** (`.github/workflows/ci.yml`), **imagens de produção** (`docker/`) e
+- **CI** (`.github/workflows/ci.yml`), **imagens de produção** (`apps/api/Dockerfile.vercel`, `docker/`) e
   `compose.production.yaml`.
-- **Documentação:** README reescrito, ADRs 0002 a 0009, e as notas deste vault.
+- **Documentação:** README reescrito, ADRs 0002 a 0010, e as notas deste vault.
 
 Do que o João escreveu, ficaram: `Money` (`app/domain/money.rb`, que ganhou `Money.zero`), o
 `HealthController` e os testes dos dois. O `ContractsController`, o `Contract` e o
 `Installment` das aulas 5.3 a 5.6 foram substituídos; continuam na `main`.
 
-Verificado em 12/12/2026, no container:
+Verificado em 13/12/2026, no container:
 
-- `bin/rails test` → `264 runs, 918 assertions, 0 failures, 0 errors`;
-- `bin/rubocop` → 151 arquivos, sem infrações;
+- `bin/rails test` → `274 runs, 944 assertions, 0 failures, 0 errors`;
+- `bin/rubocop` → 154 arquivos, sem infrações;
 - `bin/bundler-audit` → nenhuma vulnerabilidade (base de 10/12/2026);
 - `apps/web`: `pnpm typecheck`, `pnpm lint`, `pnpm test` (24 testes) e `pnpm build`, todos
   passando;
@@ -101,11 +101,12 @@ Corrigido em `f438bca`; a execução seguinte passou inteira, API e web.
 
 ## Próximos passos
 
-1. **Colocar no ar: Vercel + Railway** (escolha do João em 13/12/2026;
-   [ADR 0009](../adr/0009-hosting-on-vercel-and-railway.md)). O repositório está pronto e a
-   imagem foi testada localmente como a Railway a rodaria. Falta a parte que só o João faz:
-   criar as contas e seguir o [passo a passo](deploy-vercel-railway.md). No meio dele, o
-   endereço que a Railway gerar entra em `apps/web/vercel.json`.
+1. **Colocar no ar: Vercel + Supabase, sem custo** (decisão do João em 13/12/2026, depois de
+   não conseguir assinar a Railway; [ADR 0010](../adr/0010-hosting-on-vercel-and-supabase.md)).
+   O repositório está pronto e a imagem foi testada localmente como a Vercel a rodaria. Falta
+   a parte que só o João faz: criar as contas e seguir o
+   [passo a passo](deploy-vercel-supabase.md). No meio dele, o endereço do projeto da API
+   entra em `apps/web/vercel.json`.
 2. **Usar de verdade:** criar a conta do casamento, lançar contas, orçamento e contratos reais.
    É o uso que mostra o que falta.
 3. Para anexos, um bucket S3 compatível; para convites e o resumo por e-mail, um servidor
@@ -121,13 +122,14 @@ Corrigido em `f438bca`; a execução seguinte passou inteira, API e web.
 
 Do sistema (12/12/2026):
 
-- [ ] **Deploy na Vercel e na Railway**: seguir o [passo a passo](deploy-vercel-railway.md).
-  As plataformas de verdade não foram testadas, só a imagem, localmente.
-- [ ] Trocar o endereço de exemplo em `apps/web/vercel.json` pelo da Railway.
-- [ ] Depois do primeiro acesso: `ALLOW_SIGNUP=false`, bucket S3 para anexos, SMTP para
-  e-mail, e uma rotina de backup do banco.
-- [ ] Antes de mandar a página de convidados para a lista: o limite de tentativas fica
-  compartilhado atrás do proxy da Vercel ([ADR 0009](../adr/0009-hosting-on-vercel-and-railway.md)).
+- [ ] **Deploy na Vercel e no Supabase**: seguir o [passo a passo](deploy-vercel-supabase.md).
+  As plataformas de verdade não foram testadas, só a imagem, localmente; o pooler do
+  Supabase, o Cron da Vercel e o envio de anexos são os pontos mais prováveis de ajuste.
+- [ ] Trocar o endereço de exemplo em `apps/web/vercel.json` pelo do projeto da API.
+- [ ] Depois do primeiro acesso: apagar `DATABASE_ADMIN_URL`, `ALLOW_SIGNUP=false`, conferir
+  os grants no SQL Editor, e mais tarde anexos (Supabase Storage), SMTP e backup do banco.
+- [ ] Antes de mandar a página de convidados para a lista: o limite de tentativas fica fraco
+  neste arranjo ([ADR 0010](../adr/0010-hosting-on-vercel-and-supabase.md)).
 - [ ] Conferir `localhost` no navegador do João (ver o aviso em [Estado](#estado)).
 - [ ] Rodar uma vez `docker compose --profile e2e run --rm e2e`, com internet boa.
 - [ ] **Decidir a regra do mesmo dia no saldo.** Hoje, saldo conferido em um dia já inclui o
