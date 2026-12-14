@@ -7,7 +7,7 @@
   "rewrites": [
     {
       "source": "/api/:path*",
-      "destination": "https://REPLACE-WITH-THE-API-PROJECT.vercel.app/api/:path*"
+      "destination": "https://my-wedding-phi-lyart.vercel.app/api/:path*"
     },
     {
       "source": "/(.*)",
