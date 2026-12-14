@@ -159,6 +159,11 @@ Cada um destes é uma aula pronta.
   no painel do celular: o componente `Stat` cortava o valor com reticências. Dinheiro cortado
   é dado errado na tela. O `Stat` agora ajusta o tamanho da letra à coluna
   (`components/ui/layout.tsx`), e o teste confere que nenhum valor fica cortado.
+- **Script sem bit de executável.** A primeira CI no GitHub parou no RuboCop com código 126
+  ("encontrado, mas sem permissão para executar"). Arquivo novo criado no Windows entra no git
+  como `100644`; no Linux, `bin/rubocop` não roda. Localmente nunca apareceu, porque o Docker
+  no Windows monta tudo como executável. Correção: `git update-index --chmod=+x`. Vale para
+  qualquer script novo em `bin/`.
 - **O Rails de desenvolvimento recusa nomes de host desconhecidos.** Dentro da rede do Docker
   o navegador chamava `http://web:5173` e a API respondia `403`: em desenvolvimento ela só
   atende `localhost`, `*.localhost`, `*.test` e IPs. O serviço `web` do Compose ganhou o

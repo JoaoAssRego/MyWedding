@@ -1,6 +1,6 @@
 ---
 tipo: progresso
-atualizado: 2026-12-12
+atualizado: 2026-12-13
 modulo_atual: 5
 aula_atual: "5.7"
 aliases:
@@ -28,9 +28,11 @@ antes de uma aula, e é reescrita ao final de cada sessão — o histórico fica
 
 ## Estado
 
-Situação em 12/12/2026, na branch `claude/system-documentation-implementation-92812b`.
-**Nada foi commitado ainda**: tudo está na árvore de trabalho, à espera da decisão do João. A
-`main` segue com o código das aulas até a 5.6 (`73dc6c5`).
+Situação em 13/12/2026. **O sistema está na `main`:** a pedido do João, o trabalho foi
+commitado em cinco partes (API, web, CI e deploy, documentação, e uma correção), enviado ao
+GitHub e levado à `main` por avanço direto (fast-forward), sem commit de merge. O código das
+aulas até a 5.6 continua no histórico, em `73dc6c5`. O checkout local da `main` precisa de um
+`git pull`.
 
 O que existe (o mapa completo está em [sistema-implementado.md](sistema-implementado.md)):
 
@@ -90,17 +92,25 @@ Verificado em 12/12/2026, no container:
 > - **Formulários que o teste de navegador só abriu, sem enviar**: orçamento, fornecedores,
 >   contas e movimentações, convidados, configurações, aceitar convite. A API por trás deles
 >   está coberta pelos testes do Rails; o clique na tela, não.
-> - **A CI no GitHub**: o arquivo existe; só um push mostra se passa lá.
 > - **Deploy de verdade**: HTTPS com domínio, bucket S3 e SMTP reais.
+
+A **CI no GitHub** rodou pela primeira vez em 13/12/2026. A primeira execução falhou no
+RuboCop com código 126: os scripts de `apps/api/bin/` tinham sido commitados no Windows sem o
+bit de executável ([erros da implementação](sistema-implementado.md#erros-da-implementação)).
+Corrigido em `f438bca`; a execução seguinte passou inteira, API e web.
 
 ## Próximos passos
 
-1. **Decidir o que fazer com a branch:** revisar, commitar e abrir o PR para a `main` (ou pedir
-   ajustes antes). Enquanto isso não acontece, a `main` não tem o sistema.
+1. **Colocar no ar.** Em 13/12/2026 o João pediu para conectar a **Vercel**, para a namorada
+   usar. A web (`apps/web`) vai para a Vercel sem mudança de código, só com um `vercel.json`.
+   A API Rails e o Postgres são a decisão em aberto: a Vercel roda containers (em beta), mas
+   eles dormem depois de 5 minutos sem tráfego, e os jobs diários (CDI às 6h, resumo de
+   vencimentos às 7h) rodam dentro do Puma; e a Vercel não tem Postgres próprio. As opções
+   estão nas [pendências](#pendências-abertas).
 2. **Usar de verdade:** criar a conta do casamento, lançar contas, orçamento e contratos reais.
    É o uso que mostra o que falta.
-3. **Primeiro deploy:** escolher onde hospedar (uma máquina com Docker basta), um bucket
-   S3 compatível e um servidor SMTP; preencher `deploy/.env` a partir de `deploy/env.example`.
+3. Para anexos, um bucket S3 compatível; para convites e o resumo por e-mail, um servidor
+   SMTP. Os dois podem vir depois do primeiro acesso.
 4. **Aula:** entregar a [5.7 reapontada](modulo-05/05-7-teste-contra-o-postgres.md#reapontada-em-12122026)
    (ler, estragar, estender) e fazer a
    [revisão oral do módulo 5](modulo-05/README.md#revisão-oral-de-fechamento). O `422` não
@@ -112,9 +122,14 @@ Verificado em 12/12/2026, no container:
 
 Do sistema (12/12/2026):
 
-- [ ] Nada commitado; a branch precisa de revisão e PR.
-- [ ] Nenhum deploy feito: falta hospedagem, bucket e SMTP, que dependem do João.
-- [ ] A CI nunca rodou no GitHub: o arquivo existe, mas só um push mostra se passa lá.
+- [ ] **Onde hospedar a API e o banco** (decisão do João, pedida em 13/12/2026):
+  (a) web na Vercel e API + Postgres num serviço de containers sempre ligado, com a Vercel
+  repassando `/api` para ele, de modo que o navegador veja um domínio só e o cookie de sessão
+  continue valendo; (b) tudo na Vercel, com a API em container (beta) e o Postgres de um
+  parceiro, trocando os jobs do Puma por Cron Jobs da Vercel; (c) uma máquina com Docker e o
+  `compose.production.yaml`, que já foi testado. Em qualquer uma, o banco precisa do papel
+  `my_wedding` sem superusuário, senão a RLS não vale e a API se recusa a subir.
+- [ ] Contas na Vercel e no serviço da API, e a ligação com o GitHub: só o João pode criar.
 - [ ] Conferir `localhost` no navegador do João (ver o aviso em [Estado](#estado)).
 - [ ] Rodar uma vez `docker compose --profile e2e run --rm e2e`, com internet boa.
 - [ ] **Decidir a regra do mesmo dia no saldo.** Hoje, saldo conferido em um dia já inclui o
