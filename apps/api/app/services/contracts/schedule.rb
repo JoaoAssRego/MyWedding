@@ -73,7 +73,7 @@ module Contracts
         raise ApplicationError.new(:invalid_schedule, "São permitidas no máximo #{InstallmentPlan::MAX_COUNT} parcelas.")
       end
 
-      sorted = installments.map { |item| item.to_h.symbolize_keys }.map do |item|
+      pairs = installments.map { |item| item.to_h.symbolize_keys }.map do |item|
         amount = Integer(item[:amount_cents], exception: false)
         unless amount&.positive?
           raise ApplicationError.new(:invalid_schedule, "Cada parcela precisa de um valor inteiro maior que zero.")
@@ -81,7 +81,11 @@ module Contracts
 
         [ amount, parse_date(item[:due_on]) ]
       end
-      sorted.sort_by(&:last).map.with_index(1) do |(amount, due_on), number|
+      # sort_by does not promise to keep the order of equal dates, so the
+      # position breaks the tie: a down payment sent first and due on the same
+      # day as the first installment stays installment 1.
+      by_date = pairs.each_with_index.sort_by { |(_amount, due_on), position| [ due_on, position ] }.map(&:first)
+      by_date.map.with_index(1) do |(amount, due_on), number|
         Entry.new(number: number, amount_cents: amount, due_on: due_on)
       end
     end
