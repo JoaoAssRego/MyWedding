@@ -148,8 +148,8 @@ Verificado em 13/12/2026, no container:
   Solid Queue no ar; cadastro `201`, gravação `201`, origem estranha `403`, sem cookie `401`;
   a API roda como usuário comum e o papel do banco não é superusuário.
 
-Verificado em 14/12/2026, com o [layout novo do Painel](#pendências-abertas) (branch
-`claude/main-panel-layout-0e92b4`, sem commit):
+Verificado em 14/12/2026, com o [layout novo do Painel](#pendências-abertas) (commits
+`b074f4e` a `6748222`, na `main` desde o mesmo dia):
 
 - `apps/web`: `pnpm typecheck`, `pnpm lint`, `pnpm test` (25 testes) e `pnpm build`, todos
   passando;
@@ -165,6 +165,18 @@ Verificado em 14/12/2026, com o [layout novo do Painel](#pendências-abertas) (b
 Não foi verificado neste dia: o Painel em monitor largo (acima de 1280 px), o caso "vai
 faltar caixa" na faixa do veredito, e a API (`bin/rails test`, `rubocop`, `brakeman` não
 rodaram, porque nada em `apps/api` mudou).
+
+**Em produção desde 14/12/2026.** A pedido do João, os quatro commits foram para a `main` do
+GitHub por avanço direto. O que deu para conferir de fora:
+
+- a CI do GitHub passou no commit `6748222`, nos dois jobs (API e web);
+- os dois projetos da Vercel ligados ao repositório (`my-wedding`, a API, e `mywedding`, a
+  web) marcaram o deploy desse commit como concluído;
+- a API respondeu depois do deploy: `/up` 200 e `/api/v1/session` sem cookie 401.
+
+**O Painel novo não foi aberto no endereço de produção.** O endereço público da web não está
+anotado em lugar nenhum do repositório, o endereço padrão do projeto pede login da Vercel, e
+a CLI da Vercel nesta máquina está com o token vencido.
 
 > [!warning] O que não foi verificado
 > - **`localhost` nesta máquina.** Das ferramentas do Claude, nada responde em `localhost`:
@@ -217,13 +229,15 @@ Do sistema (12/12/2026):
   o Supabase recusou a senha do administrador em `DATABASE_ADMIN_URL`
   ([registro](deploy-vercel-supabase.md#registro-do-primeiro-deploy)). Corrigida a
   senha, a API passou a responder (`/up` 200, `/api/v1/session` 401, cron sem segredo 401).
-  Falta: o projeto da web e ligar os dois. O Cron da Vercel e o envio de anexos seguem
-  sem teste.
-- [ ] **Layout novo do Painel: implementado, sem commit.** Em 14/12/2026 o João achou o
-  Painel feio ("cards grandes jogados na tela"), aprovou o desenho num canvas
-  (<https://claude.ai/artifact/EdXXuErWtzM1qg9UifKEj2>) e pediu a implementação. Está na
-  branch `claude/main-panel-layout-0e92b4`, verificado (ver [Estado](#estado)), **ainda sem
-  commit**. O que mudou e onde:
+  O projeto da web (`mywedding`) já existe na Vercel e publicou o commit `6748222` em
+  14/12/2026. Falta: **anotar aqui o endereço público da web** e confirmar que os dois estão
+  ligados (`WEB_ORIGIN` na API). O Cron da Vercel e o envio de anexos seguem sem teste.
+- [ ] **Layout novo do Painel: no ar, falta o João olhar em produção.** Em 14/12/2026 o João
+  achou o Painel feio ("cards grandes jogados na tela"), aprovou o desenho num canvas
+  (<https://claude.ai/artifact/EdXXuErWtzM1qg9UifKEj2>), pediu a implementação e depois o
+  deploy. Está na `main` (commits `b074f4e` a `6748222`), verificado localmente e publicado
+  (ver [Estado](#estado)); o que falta é abrir o Painel no endereço de produção. O que mudou
+  e onde:
   - `pages/DashboardPage.tsx`: faixa do veredito com os cinco números; da largura `xl` para
     cima, duas colunas que se empilham sozinhas (à esquerda a projeção de caixa e, embaixo,
     orçado × contratado × pago e o bloco novo "Por categoria"; à direita vencimentos,
