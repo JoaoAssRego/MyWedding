@@ -91,7 +91,9 @@ Caminhos a partir de `apps/web/src/`.
 | Saldo calculado | `app/queries/reports/account_balances.rb` |
 | Regra pura, sem banco | `app/domain/cash_flow_projection.rb`, `yield_rate.rb`, `business_calendar.rb` |
 | A projeção montada | `app/queries/reports/cash_flow.rb`, `dashboard.rb` |
-| Gráfico | `apps/web/src/components/CashFlowChart.tsx` |
+| Gráfico | `apps/web/src/components/CashFlowChart.tsx` (dois pontos da linha com rótulo: `balanceLabels`) |
+| Painel em grade, do celular ao monitor largo | `apps/web/src/pages/DashboardPage.tsx`: `grid` com `xl:col-span-2`, e a faixa do resumo (`Summary`) com *container query* (`@container`, `@2xl:grid-cols-5`) |
+| Largura por rota | `apps/web/src/components/AppShell.tsx`: o `main` é largo só no Painel |
 
 ### Módulo 10 — Testes, CI e deploy
 
@@ -160,6 +162,18 @@ Cada um destes é uma aula pronta.
   no painel do celular: o componente `Stat` cortava o valor com reticências. Dinheiro cortado
   é dado errado na tela. O `Stat` agora ajusta o tamanho da letra à coluna
   (`components/ui/layout.tsx`), e o teste confere que nenhum valor fica cortado.
+- **Teste verde, código velho.** Em 14/12/2026, no layout novo do Painel, duas rodadas do
+  teste de navegador passaram e as capturas mostravam a versão anterior da tela. O serviço
+  `web` lê o código por uma pasta montada do Windows, e uma edição feita no Windows não gera
+  evento de arquivo dentro do container: o Vite continuou servindo o módulo que tinha
+  compilado antes. Só apareceu porque as capturas foram olhadas. Correção: o `compose.yaml`
+  liga `VITE_WATCH_POLLING` no serviço `web` e o `vite.config.ts` passa a consultar os
+  arquivos de tempos em tempos. Conferido pedindo o módulo ao Vite depois de uma edição, sem
+  reiniciar o container.
+- **`/dev/null` no Git Bash.** `docker compose exec api curl -o /dev/null ...`, digitado no
+  Git Bash, criou um arquivo chamado `nul` em `apps/api`: o Git Bash troca `/dev/null` por
+  `nul` nos argumentos de um programa do Windows (o `docker.exe`), e quem recebeu o nome foi
+  o `curl` do Linux. Dentro de `sh -c '...'` o caminho não é trocado.
 - **Script sem bit de executável.** A primeira CI no GitHub parou no RuboCop com código 126
   ("encontrado, mas sem permissão para executar"). Arquivo novo criado no Windows entra no git
   como `100644`; no Linux, `bin/rubocop` não roda. Localmente nunca apareceu, porque o Docker
