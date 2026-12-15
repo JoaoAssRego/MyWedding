@@ -275,6 +275,20 @@ Do sistema (12/12/2026):
     subiram para baixo dos vencimentos (com 3 parcelas na lista sobrava um buraco no card), e
     a legenda "mês mais apertado" saiu do gráfico (caía em cima das colunas; o veredito já diz
     o mês). O canvas não foi atualizado.
+- [ ] **Entrada no contrato: implementada, sem commit e fora de produção.** Em 15/12/2026 o
+  João, lançando um contrato de verdade (27 parcelas), pediu um campo para a entrada. No
+  modo "Parcelas iguais" o formulário ganhou **Valor da entrada** (opcional) e **Data da
+  entrada**; com entrada, a quantidade passa a ser "Parcelas depois da entrada" e o resumo
+  diz "Entrada de R$ X em …, mais N parcelas de R$ Y". Vale também em "Refazer parcelas".
+  - Sem mudança no banco: a entrada é gravada como a **parcela 1**, com valor e data
+    próprios. Não existe a palavra "entrada" nas telas de parcelas; se fizer falta, é uma
+    coluna nova em `installments` (migration em produção).
+  - Na API, só a ordenação das parcelas enviadas em lista: datas iguais mantêm a ordem de
+    envio, para a entrada continuar sendo a 1 quando vence no dia da primeira parcela.
+  - Verificado: `bin/rails test` (275), `rubocop`, `brakeman`; `pnpm typecheck`, `lint`,
+    `test` (27), `build`; e2e com 26 verificações, criando o contrato com entrada pelo
+    formulário, e as capturas do formulário e do contrato olhadas.
+  - Não verificado: o formulário no celular e a entrada em "Refazer parcelas" na tela.
 - [ ] O healthcheck do serviço `web` do `compose.yaml` espera 3 minutos; num volume novo o
   `pnpm install` levou 3min28 e a primeira execução do e2e parou em "web is unhealthy". A
   segunda passa. Falta um `start_period`.
