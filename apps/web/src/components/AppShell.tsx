@@ -18,7 +18,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useState, type ReactNode } from "react";
-import { NavLink, useNavigate } from "react-router";
+import { NavLink, useLocation, useNavigate } from "react-router";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { useApiMutation, useCurrentSession } from "@/lib/hooks";
@@ -178,6 +178,7 @@ function Sidebar({ session, onNavigate }: { session: SessionData; onNavigate?: (
 export function AppShell({ children }: { children: ReactNode }) {
   const session = useCurrentSession();
   const [menuOpen, setMenuOpen] = useState(false);
+  const { pathname } = useLocation();
 
   return (
     <div className="min-h-dvh lg:pl-64">
@@ -208,7 +209,8 @@ export function AppShell({ children }: { children: ReactNode }) {
         </RadixDialog.Root>
       </header>
 
-      <main className="mx-auto max-w-6xl px-4 py-6 sm:px-8 sm:py-8">{children}</main>
+      {/* The dashboard is a grid of panels and uses a wide screen; lists and forms read better in a narrower column. */}
+      <main className={cn("mx-auto px-4 py-6 sm:px-8 sm:py-8", pathname === "/" ? "max-w-[92.5rem]" : "max-w-6xl")}>{children}</main>
     </div>
   );
 }

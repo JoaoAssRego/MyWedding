@@ -1,7 +1,19 @@
 import { useState } from "react";
-import { Bar, CartesianGrid, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import {
+  Bar,
+  CartesianGrid,
+  ComposedChart,
+  LabelList,
+  Line,
+  ReferenceLine,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+  type LabelProps,
+} from "recharts";
 import { formatLongMonth, formatMonth } from "@/lib/dates";
-import { formatCents } from "@/lib/money";
+import { formatCents, formatWholeReais } from "@/lib/money";
 import type { CashFlowMonth } from "@/lib/types";
 import { Money } from "./domain";
 import { Button } from "./ui/button";
@@ -58,6 +70,62 @@ function MonthTooltip({ month }: { month: CashFlowMonth }) {
   );
 }
 
+/** A white outline under the text, so a label stays readable over a line or a column. */
+const HALO = { paintOrder: "stroke", stroke: "var(--color-surface)", strokeWidth: 4, strokeLinejoin: "round" } as const;
+
+/** Vertical room, in pixels, a label needs between a point and whatever is under it. */
+const LABEL_ROOM = 26;
+
+/**
+ * Two points of the balance line carry their value on the chart itself: the
+ * tightest month, which is the number the verdict is about, and where the
+ * balance ends. Every other value is in the tooltip and in the table.
+ */
+function balanceLabels(months: CashFlowMonth[]) {
+  const last = months.length - 1;
+  const closings = months.map((month) => month.closing_cents);
+  const lowest = closings.indexOf(Math.min(...closings));
+  const lowestCents = closings[lowest] ?? 0;
+  // The tallest column next to the tightest month: a label under the point
+  // must not land on it.
+  const columnCents = Math.max(0, ...months.slice(Math.max(0, lowest - 1), lowest + 2).map((month) => month.due_cents));
+  const hasNegative = lowestCents < 0;
+  const flatLine = Math.max(...closings) === lowestCents;
+
+  return function BalanceLabel({ x, y, index, parentViewBox: plot }: LabelProps) {
+    // A flat line (a wedding with no money in it yet) has no point worth naming.
+    if (flatLine || index === undefined || (index !== lowest && index !== last)) return null;
+    const px = Number(x);
+    const py = Number(y);
+
+    // The last point is labelled above. The tightest one is a valley, so its
+    // label reads best underneath, when there is room: with the axis starting
+    // at zero, the point's height gives the scale, and the scale gives the top
+    // of the column.
+    let below = false;
+    if (index === lowest && !hasNegative && lowestCents > 0 && plot && "height" in plot && typeof plot.y === "number" && typeof plot.height === "number") {
+      const axis = plot.y + plot.height;
+      const columnTop = axis - (columnCents * (axis - py)) / lowestCents;
+      below = columnTop - py >= LABEL_ROOM;
+    }
+
+    return (
+      <text
+        x={index === 0 ? px - 6 : index === last ? px + 14 : px}
+        y={below ? py + 20 : py - 12}
+        // At the edges the text grows inwards, so it is never cut by the frame.
+        textAnchor={index === 0 ? "start" : index === last ? "end" : "middle"}
+        fontSize={12}
+        fontWeight={600}
+        fill="var(--color-ink)"
+        {...HALO}
+      >
+        {formatWholeReais(closings[index] ?? 0)}
+      </text>
+    );
+  };
+}
+
 /**
  * The projection month by month: what is due (columns) against the balance
  * left after paying it (line). Both are reais on the same axis. The table
@@ -67,6 +135,7 @@ export function CashFlowChart({ months }: { months: CashFlowMonth[] }) {
   const [showTable, setShowTable] = useState(false);
   const data = months.map((month) => ({ ...month, label: formatMonth(month.month) }));
   const hasNegative = months.some((month) => month.closing_cents < 0);
+  const balanceLabel = balanceLabels(months);
 
   return (
     <div>
@@ -86,7 +155,7 @@ export function CashFlowChart({ months }: { months: CashFlowMonth[] }) {
         <ResponsiveContainer width="100%" height="100%">
           <ComposedChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: 0 }} barCategoryGap="30%">
             <CartesianGrid vertical={false} stroke="var(--color-line)" />
-            <XAxis dataKey="label" tickLine={false} axisLine={{ stroke: "var(--color-line-strong)" }} tick={{ fontSize: 12, fill: "var(--color-muted)" }} minTickGap={12} />
+            <XAxis dataKey="label" tickLine={false} axisLine={{ stroke: "var(--color-line-strong)" }} tick={{ fontSize: 12, fill: "var(--color-muted)" }} interval="equidistantPreserveStart" minTickGap={6} />
             <YAxis width={64} tickLine={false} axisLine={false} tickFormatter={compact} tick={{ fontSize: 12, fill: "var(--color-muted)" }} />
             {hasNegative && <ReferenceLine y={0} stroke="var(--color-ink-soft)" strokeWidth={1.5} strokeDasharray="6 4" />}
             <Tooltip
@@ -108,7 +177,9 @@ export function CashFlowChart({ months }: { months: CashFlowMonth[] }) {
               dot={{ r: 4, fill: BALANCE, stroke: "var(--color-surface)", strokeWidth: 2 }}
               activeDot={{ r: 5, fill: BALANCE, stroke: "var(--color-surface)", strokeWidth: 2 }}
               isAnimationActive={false}
-            />
+            >
+              <LabelList dataKey="closing_cents" content={balanceLabel} />
+            </Line>
           </ComposedChart>
         </ResponsiveContainer>
       </div>

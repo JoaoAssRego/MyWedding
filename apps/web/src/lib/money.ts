@@ -9,6 +9,17 @@ export function formatCents(cents: number): string {
   return brl.format(cents / 100);
 }
 
+const wholeBrl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
+
+/**
+ * 1750000 -> "R$ 17.500", rounded to the real. Only for summaries read at a
+ * glance (a chart label, a row of a ranking), where the exact amount is one
+ * click away. Anything a person pays or checks against a bank uses formatCents.
+ */
+export function formatWholeReais(cents: number): string {
+  return wholeBrl.format(cents / 100);
+}
+
 /** 1750000 -> "17.500,00", for inputs. */
 export function centsToInput(cents: number | null | undefined): string {
   if (cents === null || cents === undefined) return "";

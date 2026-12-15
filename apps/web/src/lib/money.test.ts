@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { centsToInput, formatCents, parseCents, percentOf } from "./money";
+import { centsToInput, formatCents, formatWholeReais, parseCents, percentOf } from "./money";
 
 describe("parseCents", () => {
   it("reads the Brazilian format", () => {
@@ -56,6 +56,14 @@ describe("formatCents", () => {
   it("formats as Brazilian currency", () => {
     expect(formatCents(1750000).replace(/\s/g, " ")).toBe("R$ 17.500,00");
     expect(formatCents(-5000).replace(/\s/g, " ")).toBe("-R$ 50,00");
+  });
+});
+
+describe("formatWholeReais", () => {
+  it("rounds to the real", () => {
+    expect(formatWholeReais(1750000).replace(/\s/g, " ")).toBe("R$ 17.500");
+    expect(formatWholeReais(356249).replace(/\s/g, " ")).toBe("R$ 3.562");
+    expect(formatWholeReais(356251).replace(/\s/g, " ")).toBe("R$ 3.563");
   });
 });
 

@@ -1,14 +1,16 @@
 import { CircleAlert, CircleCheck, FileSpreadsheet, Landmark, Target, TriangleAlert, Users } from "lucide-react";
+import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { CashFlowChart } from "@/components/CashFlowChart";
-import { InstallmentStatusBadge, Money } from "@/components/domain";
+import { Money } from "@/components/domain";
 import { Button } from "@/components/ui/button";
-import { Card, CardHeader, EmptyState, PageHeader, ProgressBar, QueryState, Stat, Table, Td, Th, Tr } from "@/components/ui/layout";
+import { Badge, Card, CardHeader, EmptyState, PageHeader, ProgressBar, QueryState, Stat, Table, Td, Th, Tr } from "@/components/ui/layout";
+import { cn } from "@/lib/cn";
 import { daysBetween, formatLongDate, formatLongMonth, formatShortDate } from "@/lib/dates";
 import { useApiQuery } from "@/lib/hooks";
 import { formatPercent } from "@/lib/labels";
-import { formatCents, percentOf } from "@/lib/money";
-import type { BudgetReport, CashFlow, CdiInfo, Dashboard, Installment } from "@/lib/types";
+import { formatCents, formatWholeReais, percentOf } from "@/lib/money";
+import type { BudgetReport, BudgetRow, CashFlow, CashFlowMonth, CdiInfo, Dashboard, Installment } from "@/lib/types";
 
 const CDI_SOURCE: Record<CdiInfo["source"], string> = {
   bcb: "Banco Central",
@@ -17,176 +19,289 @@ const CDI_SOURCE: Record<CdiInfo["source"], string> = {
   none: "sem taxa: rendimento pelo CDI contado como zero",
 };
 
-/** The answer the whole product exists for: will the money be there when each bill is due? */
-function Verdict({ flow }: { flow: CashFlow }) {
+/** How many rows the two lists of the dashboard show before pointing to the full page. */
+const ALERTS_SHOWN = 5;
+const CATEGORIES_SHOWN = 6;
+
+function tightestMonth(months: CashFlowMonth[]): CashFlowMonth | null {
+  return months.reduce<CashFlowMonth | null>(
+    (lowest, month) => (lowest === null || month.closing_cents < lowest.closing_cents ? month : lowest),
+    null,
+  );
+}
+
+/**
+ * The answer the whole product exists for (will the money be there when each
+ * bill is due?) and the five figures behind it, in one band. The hairlines are
+ * the band's own background showing through 1px gaps, so they stay right
+ * whether the two halves sit side by side or wrap.
+ */
+function Summary({ flow, hasWeddingDate }: { flow: CashFlow; hasWeddingDate: boolean }) {
   const covered = flow.covered;
-  return (
-    <Card className={covered ? "border-positive/30" : "border-danger/40"}>
-      <div className="flex flex-wrap items-start gap-4 px-5 py-5">
-        <span
-          className={
-            "flex size-11 shrink-0 items-center justify-center rounded-full " +
-            (covered ? "bg-positive-soft text-positive" : "bg-danger-soft text-danger")
-          }
-        >
-          {covered ? <CircleCheck className="size-5" /> : <TriangleAlert className="size-5" />}
-        </span>
-        <div className="min-w-0 flex-1">
-          <h2 className="text-xl">
-            {covered
-              ? "O dinheiro cobre todas as parcelas até o casamento"
-              : `Vai faltar caixa em ${flow.first_shortfall_month ? formatLongMonth(flow.first_shortfall_month) : "algum mês"}`}
-          </h2>
-          <p className="mt-1 text-sm text-ink-soft">
-            {covered ? (
-              <>
-                No mês mais apertado ainda sobram <Money cents={flow.lowest_balance_cents} className="font-medium text-ink" />.
-              </>
-            ) : (
-              <>
-                O saldo projetado chega a <Money cents={flow.lowest_balance_cents} className="font-medium text-danger" />. Aumentar o aporte
-                mensal ou renegociar um vencimento resolve antes de virar atraso.
-              </>
-            )}
-          </p>
-        </div>
-      </div>
-      <div className="grid grid-cols-2 gap-x-6 gap-y-5 border-t border-line px-5 py-5 lg:grid-cols-5">
-        <Stat label="Saldo hoje" value={formatCents(flow.opening_balance_cents)} />
-        <Stat label="A pagar até o casamento" value={formatCents(flow.total_due_cents)} />
-        <Stat label="Aportes previstos" value={formatCents(flow.total_contributions_cents)} />
-        <Stat
-          label="Rendimento previsto"
-          value={formatCents(flow.total_yield_cents)}
-          hint={`CDI ${formatPercent(flow.cdi.annual_rate_percent)} a.a.`}
-        />
-        <Stat
-          label="Sobra no fim"
-          value={formatCents(flow.final_balance_cents)}
-          tone={flow.final_balance_cents < 0 ? "danger" : "positive"}
-          className="col-span-2 lg:col-span-1"
-        />
-      </div>
-    </Card>
-  );
-}
+  const tightest = tightestMonth(flow.months);
+  const cell = "flex flex-col justify-center bg-surface px-4 py-4";
 
-function ThreeNumbers({ budget }: { budget: BudgetReport }) {
-  const { planned_cents: planned, committed_cents: committed, paid_cents: paid, variance_cents: variance } = budget.totals;
   return (
-    <Card>
-      <CardHeader
-        title="Orçado × contratado × pago"
-        description="Três números diferentes: o que vocês pretendem gastar, o que já está comprometido e o que já saiu da conta."
-        actions={
-          <Button asChild variant="ghost" size="sm">
-            <Link to="/orcamento">Ver por categoria</Link>
-          </Button>
-        }
-      />
-      <div className="grid gap-6 px-5 py-5 sm:grid-cols-3">
-        <Stat label="Orçado" value={formatCents(planned)} hint="Soma das linhas do orçamento" />
-        <div>
+    <Card className={cn("flex flex-wrap gap-px overflow-hidden bg-line", covered ? "border-positive/30" : "border-danger/40")}>
+      <div className={cn("flex flex-[1_1_20rem] flex-col justify-center gap-1.5 px-5 py-5", covered ? "bg-positive-soft" : "bg-danger-soft")}>
+        <p className={cn("flex items-center gap-2 text-xs font-semibold tracking-wider uppercase", covered ? "text-positive" : "text-danger")}>
+          {covered ? <CircleCheck className="size-4.5" /> : <TriangleAlert className="size-4.5" />}
+          {covered ? "Caixa coberto" : "Falta caixa"}
+        </p>
+        <h2 className="text-xl leading-tight text-balance">
+          {covered
+            ? "O dinheiro cobre todas as parcelas até o casamento"
+            : `Vai faltar caixa em ${flow.first_shortfall_month ? formatLongMonth(flow.first_shortfall_month) : "algum mês"}`}
+        </h2>
+        <p className="text-sm text-ink-soft">
+          {covered ? (
+            <>
+              No mês mais apertado{tightest ? `, ${formatLongMonth(tightest.month)},` : ""} ainda sobram{" "}
+              <Money cents={flow.lowest_balance_cents} className="font-semibold text-ink" />.
+            </>
+          ) : (
+            <>
+              O saldo projetado chega a <Money cents={flow.lowest_balance_cents} className="font-semibold text-danger" />. Aumentar o aporte
+              mensal ou renegociar um vencimento resolve antes de virar atraso.
+            </>
+          )}
+        </p>
+      </div>
+      {/* Five across when the row has room for them; otherwise two columns, the last figure on a line of its own. */}
+      <div className="@container flex flex-[999_1_42rem]">
+        <div className="grid flex-1 grid-cols-2 gap-px @2xl:grid-cols-5">
+          <Stat className={cell} label="Saldo hoje" value={formatCents(flow.opening_balance_cents)} hint="todas as contas" />
+          <Stat className={cell} label="A pagar" value={formatCents(flow.total_due_cents)} hint="até o casamento" />
+          <Stat className={cell} label="Aportes" value={formatCents(flow.total_contributions_cents)} hint="previstos até lá" />
           <Stat
-            label="Comprometido"
-            value={formatCents(committed)}
-            hint={
-              planned === 0
-                ? "Contratos e gastos avulsos"
-                : variance < 0
-                  ? `${formatCents(-variance)} acima do orçado`
-                  : `${formatCents(variance)} ainda livres`
-            }
-            tone={variance < 0 ? "danger" : undefined}
+            className={cell}
+            label="Rendimento"
+            value={formatCents(flow.total_yield_cents)}
+            hint={`CDI ${formatPercent(flow.cdi.annual_rate_percent)} a.a.`}
           />
-          <ProgressBar className="mt-3" percent={percentOf(committed, planned)} tone={variance < 0 ? "danger" : "accent"} />
-        </div>
-        <div>
-          <Stat label="Pago" value={formatCents(paid)} hint={`${Math.round(percentOf(paid, committed))}% do comprometido`} />
-          <ProgressBar className="mt-3" percent={percentOf(paid, committed)} tone="positive" />
+          <Stat
+            className={cn(cell, "col-span-2 @2xl:col-span-1")}
+            label="Sobra no fim"
+            value={formatCents(flow.final_balance_cents)}
+            hint={hasWeddingDate ? "no dia do casamento" : "no fim da projeção"}
+            tone={flow.final_balance_cents < 0 ? "danger" : "positive"}
+          />
         </div>
       </div>
     </Card>
   );
 }
 
-function dueLabel(installment: Installment, today: string): string {
+/** When an installment is due, said the way it matters: how late, or how soon. */
+function dueText(installment: Installment, today: string): { text: string; className: string } {
   const days = daysBetween(today, installment.due_on);
-  if (days < -1) return `venceu há ${-days} dias`;
-  if (days === -1) return "venceu ontem";
-  if (days === 0) return "vence hoje";
-  if (days === 1) return "vence amanhã";
-  return `vence em ${days} dias`;
+  if (days < -1) return { text: `venceu há ${-days} dias`, className: "font-medium text-danger" };
+  if (days === -1) return { text: "venceu ontem", className: "font-medium text-danger" };
+  if (days === 0) return { text: "vence hoje", className: "font-medium text-warning" };
+  if (days === 1) return { text: "vence amanhã", className: "text-ink-soft" };
+  if (days <= 7) return { text: `vence em ${days} dias`, className: "text-ink-soft" };
+  return { text: `${formatShortDate(installment.due_on, today)} · em ${days} dias`, className: "text-ink-soft" };
 }
 
-function Alerts({ data }: { data: Dashboard }) {
+function Alerts({ data, className }: { data: Dashboard; className?: string }) {
+  const shown = data.alerts.slice(0, ALERTS_SHOWN);
+  const hidden = data.alerts.length - shown.length;
+
   return (
-    <Card>
+    <Card className={cn("flex min-w-0 flex-col", className)}>
       <CardHeader
         title="Vencimentos"
-        description={
-          data.overdue_count > 0 ? (
-            <span className="inline-flex items-center gap-1.5 text-danger">
-              <CircleAlert className="size-4" />
-              {data.overdue_count} {data.overdue_count === 1 ? "parcela atrasada" : "parcelas atrasadas"}, {formatCents(data.overdue_cents)}
-            </span>
-          ) : (
-            "Parcelas atrasadas e as que vencem nos próximos dias."
-          )
-        }
         actions={
           <Button asChild variant="ghost" size="sm">
             <Link to="/parcelas">Todas as parcelas</Link>
           </Button>
         }
       />
-      {data.alerts.length === 0 ? (
+      {data.overdue_count > 0 && (
+        <p className="mx-5 mt-4 flex items-center gap-2 rounded-lg bg-danger-soft px-3 py-2 text-sm font-medium text-danger">
+          <CircleAlert className="size-4 shrink-0" />
+          <span>
+            {data.overdue_count} {data.overdue_count === 1 ? "parcela atrasada" : "parcelas atrasadas"} · {formatCents(data.overdue_cents)}
+          </span>
+        </p>
+      )}
+      {shown.length === 0 ? (
         <p className="px-5 py-8 text-center text-sm text-ink-soft">Nada vencendo por agora.</p>
       ) : (
-        <Table>
+        <Table className="mt-1">
           <thead>
             <tr>
-              <Th>Parcela</Th>
-              <Th>Vencimento</Th>
-              <Th className="hidden sm:table-cell">Situação</Th>
-              <Th numeric>Falta pagar</Th>
+              <Th className="pl-5">Parcela</Th>
+              <Th numeric className="pr-5">
+                Falta pagar
+              </Th>
             </tr>
           </thead>
           <tbody>
-            {data.alerts.map((installment) => (
-              <Tr key={installment.id}>
-                <Td>
-                  <Link to={`/contratos/${installment.contract_id}`} className="font-medium hover:text-accent hover:underline">
-                    {installment.contract?.vendor_name}
-                  </Link>
-                  <span className="block text-xs text-ink-soft">
-                    {installment.contract?.description} · parcela {installment.number}
-                  </span>
-                </Td>
-                <Td className="whitespace-nowrap">
-                  {formatShortDate(installment.due_on, data.today)}
-                  <span className="block text-xs text-ink-soft">{dueLabel(installment, data.today)}</span>
-                </Td>
-                {/* On a phone the line under the date ("venceu há 5 dias") already says it. */}
-                <Td className="hidden sm:table-cell">
-                  <InstallmentStatusBadge status={installment.status} />
-                </Td>
-                <Td numeric className="font-medium">
-                  {formatCents(installment.remaining_cents)}
-                </Td>
-              </Tr>
-            ))}
+            {shown.map((installment) => {
+              const due = dueText(installment, data.today);
+              return (
+                <Tr key={installment.id}>
+                  <Td className="pl-5">
+                    <Link to={`/contratos/${installment.contract_id}`} className="font-medium hover:text-accent hover:underline">
+                      {installment.contract?.vendor_name}
+                    </Link>
+                    <span className="block text-xs text-ink-soft">
+                      {installment.contract?.description} · parcela {installment.number}
+                      {installment.status === "partial" && " · paga em parte"}
+                    </span>
+                  </Td>
+                  <Td numeric className="pr-5">
+                    <span className="font-medium">{formatCents(installment.remaining_cents)}</span>
+                    <span className={cn("block text-xs", due.className)}>{due.text}</span>
+                  </Td>
+                </Tr>
+              );
+            })}
           </tbody>
         </Table>
+      )}
+      {hidden > 0 && (
+        <p className="mt-auto border-t border-line px-5 py-3 text-sm">
+          <Link to="/parcelas" className="text-accent hover:underline">
+            {hidden === 1 ? "Mais 1 parcela" : `Mais ${hidden} parcelas`} na lista completa
+          </Link>
+        </p>
       )}
     </Card>
   );
 }
 
-function SideCards({ data }: { data: Dashboard }) {
+function BudgetLine({
+  label,
+  cents,
+  percent,
+  tone,
+  hint,
+}: {
+  label: string;
+  cents: number;
+  percent: number;
+  tone: "neutral" | "accent" | "positive" | "danger";
+  hint: ReactNode;
+}) {
+  return (
+    <div>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+        <span className="text-sm text-ink-soft">{label}</span>
+        <Money cents={cents} className="font-display text-xl" />
+      </div>
+      <ProgressBar className="mt-1.5 h-2" percent={percent} tone={tone} />
+      <p className="mt-1.5 text-xs text-ink-soft">{hint}</p>
+    </div>
+  );
+}
+
+/**
+ * Three different numbers: what the couple means to spend, what is already
+ * committed and what has left the account. The three bars share one scale (the
+ * largest of them), so their lengths can be compared.
+ */
+function BudgetTotals({ budget }: { budget: BudgetReport }) {
+  const { planned_cents: planned, committed_cents: committed, paid_cents: paid, variance_cents: variance } = budget.totals;
+  const scale = Math.max(planned, committed);
+  const over = variance < 0;
+
+  return (
+    <Card>
+      <CardHeader title="Orçado × contratado × pago" />
+      <div className="space-y-5 px-5 py-5">
+        <BudgetLine label="Orçado" cents={planned} percent={percentOf(planned, scale)} tone="neutral" hint="Soma das linhas do orçamento" />
+        <BudgetLine
+          label="Comprometido"
+          cents={committed}
+          percent={percentOf(committed, scale)}
+          tone={over ? "danger" : "accent"}
+          hint={
+            planned === 0
+              ? "Contratos e gastos avulsos"
+              : over
+                ? `${formatCents(-variance)} acima do orçado`
+                : `${formatCents(variance)} ainda livres · ${Math.round(percentOf(committed, planned))}% do orçado`
+          }
+        />
+        <BudgetLine
+          label="Pago"
+          cents={paid}
+          percent={percentOf(paid, scale)}
+          tone="positive"
+          hint={`${Math.round(percentOf(paid, committed))}% do comprometido`}
+        />
+      </div>
+    </Card>
+  );
+}
+
+function categoryFigures(row: BudgetRow): string {
+  if (row.planned_cents === 0) return `${formatWholeReais(row.committed_cents)} sem orçamento`;
+  if (row.committed_cents === 0) return `nada contratado de ${formatWholeReais(row.planned_cents)}`;
+  return `${formatWholeReais(row.committed_cents)} de ${formatWholeReais(row.planned_cents)}`;
+}
+
+/** The categories where most of the money is committed, each against its own budget. */
+function Categories({ budget }: { budget: BudgetReport }) {
+  const rows = budget.categories
+    .filter((row) => row.planned_cents > 0 || row.committed_cents > 0)
+    .sort((a, b) => b.committed_cents - a.committed_cents || b.planned_cents - a.planned_cents);
+  const shown = rows.slice(0, CATEGORIES_SHOWN);
+  const hidden = rows.length - shown.length;
+
+  return (
+    <Card className="flex flex-col">
+      <CardHeader
+        title="Por categoria"
+        actions={
+          <Button asChild variant="ghost" size="sm">
+            <Link to="/orcamento">Orçamento</Link>
+          </Button>
+        }
+      />
+      {shown.length === 0 ? (
+        <p className="px-5 py-8 text-center text-sm text-ink-soft">Nenhuma categoria com orçamento ou contrato ainda.</p>
+      ) : (
+        <ul className="space-y-3.5 px-5 py-5">
+          {shown.map((row) => {
+            const over = row.planned_cents > 0 && row.variance_cents < 0;
+            return (
+              <li key={row.category_id ?? row.name}>
+                {/* In a narrow column the figures drop to a line of their own instead of squeezing the name. */}
+                <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 text-sm">
+                  <span className="flex min-w-0 items-baseline gap-2">
+                    <span className="font-medium">{row.name}</span>
+                    {over && <Badge tone="danger">+{formatWholeReais(-row.variance_cents)}</Badge>}
+                  </span>
+                  <span className="tabular ml-auto text-ink-soft">{categoryFigures(row)}</span>
+                </div>
+                <ProgressBar
+                  className="mt-1.5"
+                  percent={percentOf(row.committed_cents, row.planned_cents)}
+                  tone={over ? "danger" : row.planned_cents === 0 ? "neutral" : "accent"}
+                />
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {hidden > 0 && (
+        <p className="mt-auto border-t border-line px-5 py-3 text-sm">
+          <Link to="/orcamento" className="text-accent hover:underline">
+            {hidden === 1 ? "Mais 1 categoria" : `Mais ${hidden} categorias`} no orçamento
+          </Link>
+        </p>
+      )}
+    </Card>
+  );
+}
+
+function SideCards({ data, className }: { data: Dashboard; className?: string }) {
   const { guests } = data;
   return (
-    <div className="grid gap-4 sm:grid-cols-2">
+    <div className={cn("grid gap-5", className)}>
       <Card className="px-5 py-4">
         <div className="flex items-center justify-between">
           <p className="flex items-center gap-2 text-sm font-medium text-ink-soft">
@@ -197,7 +312,7 @@ function SideCards({ data }: { data: Dashboard }) {
           </Link>
         </div>
         <p className="tabular mt-2 font-display text-2xl">
-          {guests.confirmed_people} <span className="text-base text-muted">de {guests.invited_people} pessoas confirmadas</span>
+          {guests.confirmed_people} <span className="text-base text-ink-soft">de {guests.invited_people} pessoas confirmadas</span>
         </p>
         <ProgressBar className="mt-3" percent={percentOf(guests.confirmed_people, guests.invited_people)} tone="positive" />
         <p className="mt-2 text-xs text-ink-soft">
@@ -215,7 +330,7 @@ function SideCards({ data }: { data: Dashboard }) {
         </div>
         <p className="tabular mt-2 font-display text-2xl">
           {data.pending_statement_lines}{" "}
-          <span className="text-base text-muted">{data.pending_statement_lines === 1 ? "linha a conciliar" : "linhas a conciliar"}</span>
+          <span className="text-base text-ink-soft">{data.pending_statement_lines === 1 ? "linha a conciliar" : "linhas a conciliar"}</span>
         </p>
         <p className="mt-2 text-xs text-ink-soft">
           Conciliar confirma que cada pagamento registrado aqui saiu mesmo do banco.
@@ -264,32 +379,53 @@ export function DashboardPage() {
           <>
             <PageHeader
               title="Painel"
-              description={
-                data.wedding_date
-                  ? `Casamento em ${formatLongDate(data.wedding_date)}${
-                      data.days_until_wedding !== null && data.days_until_wedding > 0 ? ` · faltam ${data.days_until_wedding} dias` : ""
-                    }`
-                  : "Definam a data do casamento nas configurações para a projeção ir até o dia certo."
+              description={data.wedding_date ? undefined : "Definam a data do casamento nas configurações para a projeção ir até o dia certo."}
+              actions={
+                data.wedding_date && (
+                  <p className="text-sm text-ink-soft">
+                    Casamento em <strong className="font-semibold text-ink">{formatLongDate(data.wedding_date)}</strong>
+                    {data.days_until_wedding !== null && data.days_until_wedding > 0 && ` · faltam ${data.days_until_wedding} dias`}
+                  </p>
+                )
               }
             />
-            <div className="space-y-6">
-              {empty ? <GettingStarted /> : <Verdict flow={flow} />}
-              <ThreeNumbers budget={data.budget} />
-              <Card>
-                <CardHeader
-                  title="Projeção de caixa"
-                  description={`Mês a mês até o casamento: rendimento, aportes e parcelas. CDI: ${CDI_SOURCE[flow.cdi.source]}.`}
-                />
-                <div className="px-5 py-5">
-                  {flow.months.length === 0 ? (
-                    <EmptyState icon={Target} title="Sem projeção ainda" description="A projeção aparece quando houver data do casamento, contas e parcelas." />
-                  ) : (
-                    <CashFlowChart months={flow.months} />
-                  )}
+            {/*
+              Panels instead of one long column. From xl up there are two
+              columns that pack on their own: money on the left (two thirds),
+              what needs attention on the right. Each column is as tall as its
+              content, so a short list of installments leaves no hole in a row.
+
+              Below xl the two wrappers are `contents`: their panels become
+              items of the single-column grid, what is due comes first and the
+              two small cards go to the end.
+            */}
+            <div className="space-y-5">
+              {empty ? <GettingStarted /> : <Summary flow={flow} hasWeddingDate={data.wedding_date !== null} />}
+              <div className="grid items-start gap-5 xl:grid-cols-3">
+                <div className="contents xl:flex xl:flex-col xl:gap-5">
+                  <Alerts data={data} />
+                  <SideCards data={data} className="order-last sm:grid-cols-2 xl:order-none xl:grid-cols-1" />
                 </div>
-              </Card>
-              <Alerts data={data} />
-              <SideCards data={data} />
+                <div className="contents xl:order-first xl:col-span-2 xl:flex xl:flex-col xl:gap-5">
+                  <Card className="min-w-0">
+                    <CardHeader
+                      title="Projeção de caixa"
+                      description={`Mês a mês até o casamento: rendimento, aportes e parcelas. CDI: ${CDI_SOURCE[flow.cdi.source]}.`}
+                    />
+                    <div className="px-5 py-5">
+                      {flow.months.length === 0 ? (
+                        <EmptyState icon={Target} title="Sem projeção ainda" description="A projeção aparece quando houver data do casamento, contas e parcelas." />
+                      ) : (
+                        <CashFlowChart months={flow.months} />
+                      )}
+                    </div>
+                  </Card>
+                  <div className="grid gap-5 md:grid-cols-2">
+                    <BudgetTotals budget={data.budget} />
+                    <Categories budget={data.budget} />
+                  </div>
+                </div>
+              </div>
             </div>
           </>
         );
