@@ -16,7 +16,8 @@
   --color-sunken: #f3eee6;
   --color-ink: #2a2420;
   --color-ink-soft: #5b5049;
-  --color-muted: #8a7f76;
+  /* 5.2:1 on white, 4.8:1 on paper: small uppercase labels are text too. */
+  --color-muted: #766b62;
   --color-line: #e7dfd3;
   --color-line-strong: #d3c8b8;
 
