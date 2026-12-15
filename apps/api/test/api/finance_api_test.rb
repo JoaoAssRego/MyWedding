@@ -277,8 +277,9 @@ class FinanceApiTest < ActionDispatch::IntegrationTest
 
   test "the dashboard answers the question: does the money cover the bills?" do
     contract = create_contract_via_api(total_cents: 30_000_00, count: 3, first_due_on: "2027-02-10")
-    api_post "/accounts", name: "Reserva", kind: "savings", opening_balance_cents: 5_000_00,
-      monthly_contribution_cents: 2_000_00
+    api_post "/accounts", name: "Reserva", kind: "savings", opening_balance_cents: 5_000_00
+    assert_response :created
+    api_post "/investments", account_id: data["id"], name: "Caixinha", monthly_contribution_cents: 2_000_00
     assert_response :created
 
     api_get "/dashboard"
@@ -298,7 +299,8 @@ class FinanceApiTest < ActionDispatch::IntegrationTest
 
   test "the cash flow report is covered when contributions arrive before the bills" do
     create_contract_via_api(total_cents: 6_000_00, count: 3, first_due_on: "2027-03-10")
-    api_post "/accounts", name: "Reserva", opening_balance_cents: 1_000_00, monthly_contribution_cents: 2_000_00
+    api_post "/accounts", name: "Reserva", opening_balance_cents: 1_000_00
+    api_post "/investments", account_id: data["id"], name: "Caixinha", monthly_contribution_cents: 2_000_00
 
     api_get "/reports/cash_flow"
 

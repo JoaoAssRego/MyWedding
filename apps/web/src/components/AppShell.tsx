@@ -14,6 +14,7 @@ import {
   Store,
   Target,
   Users,
+  Wallet,
   X,
   type LucideIcon,
 } from "lucide-react";
@@ -37,6 +38,7 @@ const NAV: { heading: string; items: NavItem[] }[] = [
     heading: "Visão geral",
     items: [
       { to: "/", label: "Painel", icon: LayoutDashboard },
+      { to: "/mensal", label: "Controle mensal", icon: Wallet },
       { to: "/orcamento", label: "Orçamento", icon: Target },
     ],
   },

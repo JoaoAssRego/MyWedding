@@ -110,6 +110,46 @@ function ThreeNumbers({ budget }: { budget: BudgetReport }) {
   );
 }
 
+/** The current month in four figures; the monthly page has the bills behind them. */
+function ThisMonth({ month }: { month: Dashboard["month"] }) {
+  const leftover = month.leftover_cents;
+  return (
+    <Card>
+      <CardHeader
+        title={`Gastos de ${formatLongMonth(month.month)}`}
+        description="As despesas do mês e as parcelas do casamento que vencem nele, contra a renda."
+        actions={
+          <Button asChild variant="ghost" size="sm">
+            <Link to="/mensal">Abrir o controle mensal</Link>
+          </Button>
+        }
+      />
+      <div className="grid grid-cols-2 gap-x-6 gap-y-5 px-5 py-5 lg:grid-cols-4">
+        <Stat
+          label="Gasto esperado"
+          value={formatCents(month.expected_cents)}
+          hint={`${formatCents(month.bills_cents)} de despesas + ${formatCents(month.wedding_cents)} do casamento`}
+        />
+        <div>
+          <Stat label="Já pago" value={formatCents(month.paid_cents)} hint={`${Math.round(percentOf(month.paid_cents, month.expected_cents))}% do esperado`} />
+          <ProgressBar className="mt-3" percent={percentOf(month.paid_cents, month.expected_cents)} tone="positive" />
+        </div>
+        <Stat label="Falta pagar" value={formatCents(month.remaining_cents)} />
+        {leftover === null ? (
+          <Stat label="Sobra da renda" value={<span className="text-ink-soft">—</span>} hint="Informem a renda no controle mensal" />
+        ) : (
+          <Stat
+            label="Sobra da renda"
+            value={formatCents(leftover)}
+            tone={leftover < 0 ? "danger" : "positive"}
+            hint={`Renda de ${formatCents(month.income_cents ?? 0)}`}
+          />
+        )}
+      </div>
+    </Card>
+  );
+}
+
 function dueLabel(installment: Installment, today: string): string {
   const days = daysBetween(today, installment.due_on);
   if (days < -1) return `venceu há ${-days} dias`;
@@ -228,7 +268,7 @@ function SideCards({ data }: { data: Dashboard }) {
 /** For a wedding with nothing in it yet: the order that makes the numbers appear. */
 function GettingStarted() {
   const steps = [
-    { to: "/contas", icon: Landmark, title: "Cadastrem as contas", text: "Onde está o dinheiro guardado e quanto entra por mês." },
+    { to: "/contas", icon: Landmark, title: "Cadastrem as contas", text: "Onde está o dinheiro, o que está investido e quanto vocês aportam por mês." },
     { to: "/orcamento", icon: Target, title: "Montem o orçamento", text: "Categorias e quanto pretendem gastar em cada uma." },
     { to: "/contratos", icon: FileSpreadsheet, title: "Lancem os contratos", text: "Cada fornecedor fechado, com as parcelas e os vencimentos." },
   ];
@@ -274,6 +314,7 @@ export function DashboardPage() {
             />
             <div className="space-y-6">
               {empty ? <GettingStarted /> : <Verdict flow={flow} />}
+              <ThisMonth month={data.month} />
               <ThreeNumbers budget={data.budget} />
               <Card>
                 <CardHeader

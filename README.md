@@ -43,6 +43,13 @@ the real CDI series from the Brazilian Central Bank. Computing past interest fro
 quietly disagree with the actual statement, and a number you cannot trust is worse than no
 number.
 
+**Where the money is and what it is doing are two questions.** An account has a cash balance;
+an investment is a position inside it, with a ledger of deposits, withdrawals and yield. A
+deposit into an investment is one transaction that writes both sides.
+
+**A recurring bill is a rule, not twelve rows.** The months a bill falls due are computed; a
+row is written only when a month differs from the rule — paid, or with another amount.
+
 **Tenant isolation is defence in depth.** Every business row belongs to a `wedding_id`, enforced
 at three layers: the tenant is read from the authenticated session only, never from request
 parameters; every query is scoped to it at the application layer; and row level security in
@@ -96,9 +103,15 @@ tested with a plain method call stay that way.
 ## Domain model
 
 `Vendor` → `Contract` → `Installment` → `Payment`, with `PaymentAllocation` connecting payments
-to installments. `Category` carries a `BudgetLine` for planned spend. `Account` holds savings,
-with `AccountEntry` for deposits and withdrawals and `BalanceSnapshot` for observed balances.
-Payments debit an account, which is what keeps the cash flow projection honest.
+to installments. `Category` carries a `BudgetLine` for planned spend. `Account` is where the money is, with
+`AccountEntry` for deposits and withdrawals and `BalanceSnapshot` for observed balances.
+Payments debit an account, which is what keeps the cash flow projection honest. An
+`Investment` lives inside an account and has its own ledger (`InvestmentEntry`): cash and
+invested money are never the same number.
+
+`Bill` is an expense outside the wedding (rent, a card invoice), stored as a rule; a
+`BillOccurrence` exists only for a month that differs from it. Together with the installments
+of the month and the couple's income, they make the monthly spending report.
 
 `AuditEvent` records who changed what (append-only, enforced by a trigger). `StatementImport`
 and `StatementLine` hold bank statements and their reconciliation. `Guest` backs the public
@@ -182,6 +195,8 @@ inside Puma. The steps are in
 - [x] Audit log
 - [x] Bank statement import (OFX/CSV) and reconciliation
 - [x] Public guest area under `/w/:slug`
+- [x] Investments kept apart from the account that holds them
+- [x] Monthly spending control — recurring bills, wedding installments of the month, income
 
 Not done yet: a first deploy, the browser check in CI, and a cleanup job for uploads that were
 started and never finished.

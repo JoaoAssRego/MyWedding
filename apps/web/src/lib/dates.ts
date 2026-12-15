@@ -61,6 +61,26 @@ export function todayISO(now: Date = new Date()): string {
   return `${year}-${month}-${day}`;
 }
 
+/** "2027-01-10" -> "2027-01", the month as the API takes it. */
+export function monthKey(iso: string): string {
+  return iso.slice(0, 7);
+}
+
+/** "2027-01" + 1 -> "2027-02"; "2027-01" - 1 -> "2026-12". */
+export function addMonths(month: string, count: number): string {
+  const [year, monthNumber] = parts(`${month}-01`);
+  const index = year * 12 + (monthNumber - 1) + count;
+  return `${Math.floor(index / 12)}-${String((index % 12) + 1).padStart(2, "0")}`;
+}
+
+/** The last day of a month: "2027-02" -> "2027-02-28". */
+export function lastDayOfMonth(month: string): string {
+  const [year, monthNumber] = parts(`${month}-01`);
+  // Day 0 of the next month is the last day of this one; UTC keeps it a calendar computation.
+  const day = new Date(Date.UTC(year, monthNumber, 0)).getUTCDate();
+  return `${month}-${String(day).padStart(2, "0")}`;
+}
+
 /** Whole days from `from` to `to`; negative when `to` is in the past. */
 export function daysBetween(from: string, to: string): number {
   const [fy, fm, fd] = parts(from);

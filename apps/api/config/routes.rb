@@ -37,10 +37,23 @@ Rails.application.routes.draw do
       resources :accounts
       resources :account_entries, only: %i[index create update destroy]
       resources :balance_snapshots, only: %i[index create update destroy]
+      resources :investments do
+        post :value, on: :member, action: :set_value
+      end
+      resources :investment_entries, only: %i[index create destroy]
+
+      # The month outside the wedding
+      resources :bills
+      # One month of a bill, addressed by the month: bills/7/occurrences/2027-01
+      with_options constraints: { month: /\d{4}-\d{2}/ } do
+        put "bills/:bill_id/occurrences/:month", to: "bill_occurrences#update"
+        delete "bills/:bill_id/occurrences/:month", to: "bill_occurrences#destroy"
+      end
 
       # Reports
       get "reports/budget", to: "reports#budget"
       get "reports/cash_flow", to: "reports#cash_flow"
+      get "reports/monthly", to: "reports#monthly"
       get "dashboard", to: "reports#dashboard"
       get "alerts", to: "reports#alerts"
       get "cdi", to: "reports#cdi"

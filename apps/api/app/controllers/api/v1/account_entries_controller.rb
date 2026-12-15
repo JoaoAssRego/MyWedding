@@ -2,7 +2,8 @@ module Api
   module V1
     class AccountEntriesController < BaseController
       def index
-        entries = AccountEntry.includes(:statement_line).order(occurred_on: :desc, id: :desc)
+        entries = AccountEntry.includes(:statement_line, :investment_entry, :bill_occurrence)
+          .order(occurred_on: :desc, id: :desc)
         entries = entries.where(account_id: params[:account_id]) if params[:account_id].present?
         page, meta = paginate(entries)
 
@@ -17,17 +18,31 @@ module Api
       end
 
       def update
-        entry = AccountEntry.find(params[:id])
+        entry = standalone_entry
         entry.update!(entry_params)
         render_data(Serialize.account_entry(entry))
       end
 
       def destroy
-        AccountEntry.find(params[:id]).destroy!
+        standalone_entry.destroy!
         head :no_content
       end
 
       private
+
+      # The cash side of an investment movement or of a bill payment is
+      # changed where it was made: editing it here would leave the two sides
+      # telling different stories.
+      def standalone_entry
+        entry = AccountEntry.find(params[:id])
+        message = {
+          "investment" => "Esta movimentação veio de um investimento. Desfaçam o aporte ou o resgate no investimento.",
+          "bill" => "Esta movimentação é o pagamento de uma despesa do mês. Desfaçam o pagamento no controle mensal."
+        }[entry.origin]
+        raise ApplicationError.new(:managed_entry, message, status: :conflict) if message
+
+        entry
+      end
 
       def entry_params
         params.permit(:kind, :amount_cents, :occurred_on, :description)

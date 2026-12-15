@@ -10,17 +10,23 @@ pt-BR:
       unsupported_type: "não é um tipo de arquivo aceito (PDF, JPG, PNG, WEBP ou HEIC)"
       single_owner: "O anexo precisa pertencer a um contrato ou a um pagamento"
       exceeds_party: "não pode passar do tamanho do convite"
+      before_start: "não pode ser antes do primeiro vencimento"
+      moved_cash: "Este investimento tem aportes ou resgates que passaram pela conta. Desfaçam essas movimentações antes de excluir, ou arquivem o investimento"
   activerecord:
     models:
       account: "Conta"
       account_entry: "Lançamento"
       attachment: "Anexo"
       balance_snapshot: "Saldo"
+      bill: "Despesa"
+      bill_occurrence: "Mês da despesa"
       budget_line: "Linha de orçamento"
       category: "Categoria"
       contract: "Contrato"
       guest: "Convidado"
       installment: "Parcela"
+      investment: "Investimento"
+      investment_entry: "Movimentação do investimento"
       invitation: "Convite"
       payment: "Pagamento"
       statement_import: "Extrato"
@@ -54,6 +60,7 @@ pt-BR:
         public_message: "Mensagem da página"
         venue_name: "Local"
         venue_address: "Endereço do local"
+        monthly_income_cents: "Renda mensal"
       invitation:
         <<: *defaults
         role: "Papel"
@@ -82,12 +89,27 @@ pt-BR:
       account:
         <<: *defaults
         institution: "Instituição"
+        account_entries: "Lançamentos"
+        investments: "Investimentos"
+        payments: "Pagamentos"
+        statement_imports: "Extratos"
+      investment:
+        <<: *defaults
         yield_kind: "Rendimento"
         yield_rate_bps: "Taxa"
         monthly_contribution_cents: "Aporte mensal"
-        account_entries: "Lançamentos"
-        payments: "Pagamentos"
-        statement_imports: "Extratos"
+      investment_entry:
+        <<: *defaults
+        occurred_on: "Data"
+      bill:
+        <<: *defaults
+        recurrence: "Repetição"
+        first_due_on: "Primeiro vencimento"
+        ends_on: "Último vencimento"
+      bill_occurrence:
+        <<: *defaults
+        month: "Mês"
+        paid_on: "Data do pagamento"
       account_entry:
         <<: *defaults
         occurred_on: "Data"

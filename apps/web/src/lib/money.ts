@@ -41,6 +41,25 @@ export function parseCents(text: string): number | null {
   return negative ? -cents : cents;
 }
 
+// A rate travels as basis points (accounts for 0..100_000: up to 1000%).
+const MAX_BPS = 100_000;
+
+/**
+ * "110" -> 11000, "12,5" -> 1250: a percentage typed by a person, in basis
+ * points. Percent × 100 is the same arithmetic as reais × 100, so the parser
+ * that reads the digits of an amount gives the exact integer with no parseFloat.
+ */
+export function parseBps(text: string): number | null {
+  const bps = parseCents(text);
+  return bps !== null && bps >= 0 && bps <= MAX_BPS ? bps : null;
+}
+
+/** 11000 -> "110", 1250 -> "12,5", for the input. */
+export function bpsToInput(bps: number): string {
+  const fraction = String(bps % 100).padStart(2, "0").replace(/0+$/, "");
+  return `${Math.floor(bps / 100)}${fraction ? `,${fraction}` : ""}`;
+}
+
 /** Share of `part` in `total` as a percentage clamped to 0-100, for progress bars. */
 export function percentOf(part: number, total: number): number {
   if (total <= 0) return part > 0 ? 100 : 0;

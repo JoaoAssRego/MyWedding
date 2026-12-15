@@ -2,13 +2,12 @@ module Api
   module V1
     class AccountsController < BaseController
       def index
-        balances = ::Reports::AccountBalances.call(wedding: Current.wedding)
         accounts = Account.order(:archived_at, Arel.sql("lower(name)"))
-        render_data(accounts.map { |account| Serialize.account(account, balance: balances[account.id]) })
+        render_data(accounts.map { |account| serialize(account) })
       end
 
       def show
-        render_account(Account.find(params[:id]))
+        render_data(serialize(Account.find(params[:id])))
       end
 
       def create
@@ -18,7 +17,7 @@ module Api
             observed_on: Date.current, balance_cents: params[:opening_balance_cents], note: "Saldo inicial"
           )
         end
-        render_account(account, status: :created)
+        render_data(serialize(account), status: :created)
       end
 
       def update
@@ -26,7 +25,7 @@ module Api
         account.assign_attributes(account_params)
         account.archived_at = (params[:archived] ? Time.current : nil) if params.key?(:archived)
         account.save!
-        render_account(account)
+        render_data(serialize(account))
       end
 
       def destroy
@@ -37,12 +36,25 @@ module Api
       private
 
       def account_params
-        params.permit(:name, :kind, :institution, :yield_kind, :yield_rate_bps, :monthly_contribution_cents)
+        params.permit(:name, :kind, :institution)
       end
 
-      def render_account(account, status: :ok)
-        balance = ::Reports::AccountBalances.call(wedding: Current.wedding)[account.id]
-        render_data(Serialize.account(account, balance: balance), status: status)
+      def serialize(account)
+        Serialize.account(account, balance: balances[account.id], invested_cents: invested[account.id] || 0)
+      end
+
+      def balances
+        @balances ||= ::Reports::AccountBalances.call(wedding: Current.wedding)
+      end
+
+      # { account_id => what its active investments hold today }
+      def invested
+        @invested ||= begin
+          held = ::Reports::InvestmentBalances.call(wedding: Current.wedding)
+          Investment.active.pluck(:id, :account_id).each_with_object(Hash.new(0)) do |(id, account_id), sums|
+            sums[account_id] += held[id]&.balance_cents || 0
+          end
+        end
       end
     end
   end

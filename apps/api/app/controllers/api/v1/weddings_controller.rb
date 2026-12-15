@@ -28,7 +28,7 @@ module Api
 
       def wedding_params
         params.permit(:name, :slug, :wedding_date, :alert_days_ahead, :manual_cdi_annual_bps, :public_enabled,
-          :public_headline, :public_message, :venue_name, :venue_address, :ceremony_at)
+          :public_headline, :public_message, :venue_name, :venue_address, :ceremony_at, :monthly_income_cents)
       end
     end
   end

@@ -21,27 +21,44 @@ module Reports
 
     def self.call(wedding:, today: Date.current)
       cdi = Cdi.call(wedding: wedding, today: today)
-      balances = AccountBalances.call(wedding: wedding, on: today)
-      accounts = Account.active.order(:id).map do |account|
-        CashFlowProjection::Account.new(
-          id: account.id,
-          balance_cents: balances.fetch(account.id).balance_cents,
-          monthly_contribution_cents: account.monthly_contribution_cents,
-          daily_rate: YieldRate.daily(
-            yield_kind: account.yield_kind, rate_bps: account.yield_rate_bps, cdi_daily_rate: cdi.daily_rate
-          )
-        )
-      end
+      holdings = holdings(wedding, today, cdi)
       # An overdue installment is still owed: GREATEST moves it to this month.
       dues = Sql.rows(DUES_SQL, wedding_id: wedding.id, today: today).to_h do |row|
         [ row["month"].to_date, row["cents"].to_i ]
       end
 
       projection = CashFlowProjection.call(
-        accounts: accounts, dues_by_month: dues, today: today, through: horizon(wedding, dues, today)
+        holdings: holdings, dues_by_month: dues, today: today, through: horizon(wedding, dues, today)
       )
-      { projection: projection, cdi: cdi, opening_balance_cents: accounts.sum(&:balance_cents) }
+      { projection: projection, cdi: cdi, opening_balance_cents: holdings.sum(&:balance_cents) }
     end
+
+    # Every place the money is: the cash of each active account, which neither
+    # yields nor grows by itself, and each investment held in one of them.
+    # The ids sort the cash before the investments, so between two holdings
+    # with the same rate the projection spends the cash first.
+    def self.holdings(wedding, today, cdi)
+      accounts = Account.active.order(:id).to_a
+      cash = AccountBalances.call(wedding: wedding, on: today)
+      invested = InvestmentBalances.call(wedding: wedding, on: today)
+
+      accounts.map do |account|
+        CashFlowProjection::Holding.new(
+          id: "account-#{account.id}", balance_cents: cash.fetch(account.id).balance_cents,
+          monthly_contribution_cents: 0, daily_rate: 0.0
+        )
+      end + Investment.active.where(account_id: accounts.map(&:id)).order(:id).map do |investment|
+        CashFlowProjection::Holding.new(
+          id: "investment-#{investment.id}",
+          balance_cents: invested.fetch(investment.id).balance_cents,
+          monthly_contribution_cents: investment.monthly_contribution_cents,
+          daily_rate: YieldRate.daily(
+            yield_kind: investment.yield_kind, rate_bps: investment.yield_rate_bps, cdi_daily_rate: cdi.daily_rate
+          )
+        )
+      end
+    end
+    private_class_method :holdings
 
     # Through the wedding month or the last open installment, whichever is
     # later; a year when there is neither.

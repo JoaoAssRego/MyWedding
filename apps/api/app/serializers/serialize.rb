@@ -15,7 +15,8 @@ module Serialize
       days_until_wedding: wedding.days_until, alert_days_ahead: wedding.alert_days_ahead,
       manual_cdi_annual_bps: wedding.manual_cdi_annual_bps, public_enabled: wedding.public_enabled,
       public_headline: wedding.public_headline, public_message: wedding.public_message,
-      venue_name: wedding.venue_name, venue_address: wedding.venue_address, ceremony_at: wedding.ceremony_at
+      venue_name: wedding.venue_name, venue_address: wedding.venue_address, ceremony_at: wedding.ceremony_at,
+      monthly_income_cents: wedding.monthly_income_cents
     }
   end
 
@@ -113,19 +114,71 @@ module Serialize
     }
   end
 
-  def account(account, balance: nil)
+  # balance_cents is the cash in the account; invested_cents is what its
+  # active investments hold. The two never overlap.
+  def account(account, balance: nil, invested_cents: 0)
     {
       id: account.id, name: account.name, kind: account.kind, institution: account.institution,
-      yield_kind: account.yield_kind, yield_rate_bps: account.yield_rate_bps,
-      monthly_contribution_cents: account.monthly_contribution_cents, archived: account.archived?,
-      balance_cents: balance&.balance_cents, snapshot_on: balance&.snapshot_on
+      archived: account.archived?, balance_cents: balance&.balance_cents, snapshot_on: balance&.snapshot_on,
+      invested_cents: invested_cents
     }
   end
 
   def account_entry(entry)
     {
       id: entry.id, account_id: entry.account_id, kind: entry.kind, amount_cents: entry.amount_cents,
-      occurred_on: entry.occurred_on, description: entry.description, reconciled: entry.statement_line.present?
+      occurred_on: entry.occurred_on, description: entry.description, reconciled: entry.statement_line.present?,
+      origin: entry.origin
+    }
+  end
+
+  def investment(investment, balance: nil)
+    {
+      id: investment.id, account_id: investment.account_id, account_name: investment.account.name,
+      name: investment.name, kind: investment.kind, yield_kind: investment.yield_kind,
+      yield_rate_bps: investment.yield_rate_bps,
+      monthly_contribution_cents: investment.monthly_contribution_cents, archived: investment.archived?,
+      balance_cents: balance&.balance_cents || 0, earned_cents: balance&.earned_cents || 0,
+      valued_on: balance&.valued_on
+    }
+  end
+
+  def investment_entry(entry)
+    {
+      id: entry.id, investment_id: entry.investment_id, kind: entry.kind, amount_cents: entry.amount_cents,
+      signed_cents: entry.signed_cents, occurred_on: entry.occurred_on, description: entry.description,
+      through_account: entry.account_entry_id.present?
+    }
+  end
+
+  def bill(bill)
+    {
+      id: bill.id, description: bill.description, category: bill.category, amount_cents: bill.amount_cents,
+      recurrence: bill.recurrence, first_due_on: bill.first_due_on, ends_on: bill.ends_on, notes: bill.notes
+    }
+  end
+
+  # One bill in one month (Reports::Monthly::Item).
+  def bill_item(item, today:)
+    bill = item.bill
+    {
+      bill_id: bill.id, description: bill.description, category: bill.category, recurrence: bill.recurrence,
+      month: item.month, due_on: item.due_on, expected_cents: bill.amount_cents,
+      amount_cents: item.amount_cents, paid_on: item.paid_on, status: item.status(today),
+      account_id: item.account_entry&.account_id, account_name: item.account_entry&.account&.name
+    }
+  end
+
+  def monthly(report)
+    today = report[:today]
+    {
+      month: report[:month], today: today, income_cents: report[:income_cents],
+      totals: report[:totals], categories: report[:categories], overdue: report[:overdue],
+      outlook: report[:outlook],
+      bills: report[:bills].map { |item| bill_item(item, today: today) },
+      installments: report[:installments].map do |installment|
+        installment(installment, today: today, with_contract: true)
+      end
     }
   end
 
@@ -230,7 +283,8 @@ module Serialize
       cash_flow: cash_flow(data[:cash_flow]),
       alerts: data[:alerts].map { |installment| installment(installment, today: data[:today], with_contract: true) },
       overdue_count: data[:overdue_count], overdue_cents: data[:overdue_cents],
-      guests: data[:guests], pending_statement_lines: data[:pending_statement_lines]
+      guests: data[:guests], pending_statement_lines: data[:pending_statement_lines],
+      month: data[:month]
     }
   end
 end

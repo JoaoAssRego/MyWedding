@@ -2,6 +2,7 @@ import { ArrowLeft, ArrowLeftRight, Pencil, Plus, Scale, Trash2 } from "lucide-r
 import { useState, type FormEvent } from "react";
 import { Link, useParams } from "react-router";
 import { Money } from "@/components/domain";
+import { InvestmentsSection } from "@/components/InvestmentsSection";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog, Modal, ModalActions } from "@/components/ui/dialog";
 import { Field, FormError, Input, MoneyInput, Select, useMoneyField } from "@/components/ui/form";
@@ -9,7 +10,7 @@ import { Badge, Card, CardHeader, EmptyState, PageHeader, Pager, QueryState, Sta
 import { api, fieldError } from "@/lib/api";
 import { formatDate, todayISO } from "@/lib/dates";
 import { useApiMutation, useApiPage, useApiQuery } from "@/lib/hooks";
-import { ACCOUNT_KINDS, ENTRY_KINDS, yieldLabel } from "@/lib/labels";
+import { ACCOUNT_KINDS, ENTRY_KINDS } from "@/lib/labels";
 import { centsToInput, formatCents, parseCents } from "@/lib/money";
 import type { Account, AccountEntry, BalanceSnapshot, EntryKind } from "@/lib/types";
 
@@ -50,7 +51,7 @@ function EntryDialog({ editing, account, onClose }: { editing: { record?: Accoun
       open
       onOpenChange={onClose}
       title={record ? "Editar movimentação" : "Nova movimentação"}
-      description="Dinheiro que entrou ou saiu da conta sem ser pagamento a fornecedor."
+      description="Dinheiro que entrou ou saiu da conta sem ser pagamento a fornecedor, aporte em investimento ou despesa do mês."
       size="sm"
     >
       <form onSubmit={submit} className="space-y-4">
@@ -109,7 +110,8 @@ function EntriesSection({ account }: { account: Account }) {
         title="Movimentações"
         description={
           <>
-            Depósitos e retiradas. Os pagamentos a fornecedores também saem do saldo, mas ficam em{" "}
+            Depósitos e retiradas, incluindo o que foi para os investimentos e as despesas do mês pagas por aqui. Os pagamentos a
+            fornecedores também saem do saldo, mas ficam em{" "}
             <Link to="/pagamentos" className="text-accent hover:underline">
               Pagamentos
             </Link>
@@ -157,6 +159,8 @@ function EntriesSection({ account }: { account: Account }) {
                       <Td>
                         <span className="flex flex-wrap items-center gap-2">
                           {entry.description ?? <span className="text-muted">—</span>}
+                          {entry.origin === "investment" && <Badge tone="info">Investimento</Badge>}
+                          {entry.origin === "bill" && <Badge tone="info">Despesa do mês</Badge>}
                           {entry.reconciled && <Badge tone="positive">Conciliado</Badge>}
                         </span>
                       </Td>
@@ -165,24 +169,31 @@ function EntriesSection({ account }: { account: Account }) {
                         <Money signed cents={entry.kind === "deposit" ? entry.amount_cents : -entry.amount_cents} />
                       </Td>
                       <Td>
-                        <div className="flex justify-end gap-1">
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            aria-label={`Editar ${ENTRY_KINDS[entry.kind].toLowerCase()} de ${formatDate(entry.occurred_on)}`}
-                            onClick={() => setDialog({ record: entry })}
-                          >
-                            <Pencil />
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            aria-label={`Excluir ${ENTRY_KINDS[entry.kind].toLowerCase()} de ${formatDate(entry.occurred_on)}`}
-                            onClick={() => setDeleting(entry)}
-                          >
-                            <Trash2 />
-                          </Button>
-                        </div>
+                        {/* The cash side of an investment movement or of a bill payment is undone where it was made. */}
+                        {entry.origin ? (
+                          <span className="block text-right text-xs text-muted">
+                            {entry.origin === "investment" ? "Alterem no investimento" : "Alterem no controle mensal"}
+                          </span>
+                        ) : (
+                          <div className="flex justify-end gap-1">
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              aria-label={`Editar ${ENTRY_KINDS[entry.kind].toLowerCase()} de ${formatDate(entry.occurred_on)}`}
+                              onClick={() => setDialog({ record: entry })}
+                            >
+                              <Pencil />
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              aria-label={`Excluir ${ENTRY_KINDS[entry.kind].toLowerCase()} de ${formatDate(entry.occurred_on)}`}
+                              onClick={() => setDeleting(entry)}
+                            >
+                              <Trash2 />
+                            </Button>
+                          </div>
+                        )}
                       </Td>
                     </Tr>
                   ))}
@@ -396,35 +407,37 @@ export function AccountDetailPage() {
       <QueryState query={account}>
         {(data) => (
           <>
-            <PageHeader
-              title={data.name}
-              description={[ACCOUNT_KINDS[data.kind], data.institution, yieldLabel(data.yield_kind, data.yield_rate_bps)].filter(Boolean).join(" · ")}
-            />
+            <PageHeader title={data.name} description={[ACCOUNT_KINDS[data.kind], data.institution].filter(Boolean).join(" · ")} />
             <div className="space-y-6">
               <Card className="px-5 py-5">
                 <div className="flex flex-wrap items-start justify-between gap-3">
-                  {data.balance_cents === null ? (
-                    <Stat label="Saldo hoje" value={<span className="text-ink-soft">Sem saldo informado</span>} />
-                  ) : (
-                    <Stat
-                      label="Saldo hoje"
-                      value={formatCents(data.balance_cents)}
-                      tone={data.balance_cents < 0 ? "danger" : undefined}
-                      hint={
-                        data.snapshot_on
-                          ? `saldo calculado a partir do saldo conferido em ${formatDate(data.snapshot_on)}`
-                          : "Sem saldo conferido: a conta está sendo contada a partir de zero."
-                      }
-                    />
-                  )}
+                  <div className="grid flex-1 grid-cols-1 gap-x-6 gap-y-5 sm:grid-cols-3">
+                    {data.balance_cents === null ? (
+                      <Stat label="Saldo em conta" value={<span className="text-ink-soft">Sem saldo informado</span>} />
+                    ) : (
+                      <Stat
+                        label="Saldo em conta"
+                        value={formatCents(data.balance_cents)}
+                        tone={data.balance_cents < 0 ? "danger" : undefined}
+                        hint={
+                          data.snapshot_on
+                            ? `calculado a partir do saldo conferido em ${formatDate(data.snapshot_on)}`
+                            : "Sem saldo conferido: a conta está sendo contada a partir de zero."
+                        }
+                      />
+                    )}
+                    <Stat label="Investido" value={formatCents(data.invested_cents)} hint="Soma dos investimentos ativos desta conta" />
+                    <Stat label="Total" value={formatCents((data.balance_cents ?? 0) + data.invested_cents)} hint="Saldo em conta mais investido" />
+                  </div>
                   {data.archived && <Badge>Arquivada</Badge>}
                 </div>
                 <p className="mt-4 max-w-2xl border-t border-line pt-4 text-sm text-ink-soft">
-                  O saldo é o último saldo conferido, mais os depósitos, menos as retiradas e os pagamentos feitos depois dele.
-                  {!data.archived && data.monthly_contribution_cents > 0 && <> A projeção de caixa conta com {formatCents(data.monthly_contribution_cents)} guardados nesta conta por mês.</>}
+                  O saldo em conta é o último saldo conferido, mais os depósitos, menos as retiradas e os pagamentos feitos depois dele. O
+                  que está investido é contado à parte e nunca entra nesse saldo.
                 </p>
               </Card>
 
+              <InvestmentsSection key={`investments-${data.id}`} account={data} />
               <EntriesSection key={`entries-${data.id}`} account={data} />
               <SnapshotsSection key={`snapshots-${data.id}`} account={data} />
             </div>

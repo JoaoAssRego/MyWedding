@@ -86,7 +86,7 @@ class ReportsTest < ActiveSupport::TestCase
 
   test "the projection puts overdue installments in the current month and runs through the wedding month" do
     in_wedding(@wedding) do
-      create_account(balance_cents: 5_000_00, monthly_contribution_cents: 1_000_00)
+      create_investment(account: create_account(balance_cents: 5_000_00), monthly_contribution_cents: 1_000_00)
       contract = create_contract(total_cents: 3_000_00, count: 3, first_due_on: Date.new(2026, 12, 10))
       # Paid after the account's balance snapshot (30 days ago), so it counts.
       create_payment(account: Account.first, amount_cents: 400_00, paid_on: Date.new(2026, 12, 20),

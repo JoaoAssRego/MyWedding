@@ -148,6 +148,19 @@ module Api
         raise ApplicationError.new(:invalid_date, "Data inválida em #{name}. Use AAAA-MM-DD.", status: :bad_request)
       end
 
+      # "2027-01" -> the first day of that month.
+      def parse_month_param(name)
+        value = params[name]
+        return nil if value.blank?
+
+        year, month = value.to_s.match(/\A(\d{4})-(\d{2})\z/)&.captures&.map(&:to_i)
+        raise Date::Error, "invalid month" unless year && Date.valid_date?(year, month, 1)
+
+        Date.new(year, month, 1)
+      rescue Date::Error
+        raise ApplicationError.new(:invalid_month, "Mês inválido em #{name}. Use AAAA-MM.", status: :bad_request)
+      end
+
       # --- errors ------------------------------------------------------------
 
       def render_not_found

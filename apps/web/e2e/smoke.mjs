@@ -94,7 +94,7 @@ async function newCouple(browser) {
   // Supporting records go through the API; the flow under test is the contract and its payment.
   // The balance is read from the bank the day before: a checked balance already
   // includes what was paid on its own day, so one from today would not move.
-  const account = await api(page, "POST", "/accounts", { name: "Conta do casamento", kind: "savings", yield_kind: "cdi_percent", yield_rate_bps: 10000, monthly_contribution_cents: 50000 });
+  const account = await api(page, "POST", "/accounts", { name: "Conta do casamento", kind: "savings" });
   await api(page, "POST", "/balance_snapshots", { account_id: account.id, observed_on: yesterday(), balance_cents: 2000000 });
   const category = await api(page, "POST", "/categories", { name: "Buffet" });
   await api(page, "POST", "/budget_lines", { category_id: category.id, description: "Jantar", planned_cents: 1000000 });
@@ -134,6 +134,52 @@ async function newCouple(browser) {
     const balance = accounts.find((item) => item.id === account.id).balance_cents;
     if (balance !== 1700000) throw new Error(`expected 1700000 cents, got ${balance}`);
   });
+
+  await check("an investment is created inside the account and a deposit moves cash into it", async () => {
+    await page.goto(`${BASE}/contas/${account.id}`);
+    await page.getByRole("button", { name: "Cadastrar um investimento" }).click();
+    let dialog = page.getByRole("dialog");
+    await dialog.getByLabel("Nome").fill("Caixinha");
+    await dialog.getByLabel("Percentual do CDI").fill("100");
+    await dialog.getByLabel(/Quanto vocês aportam por mês/).fill("500");
+    await dialog.getByLabel(/Valor investido hoje/).fill("10000");
+    await dialog.getByRole("button", { name: "Salvar" }).click();
+    await page.getByText("Investimento criado.").waitFor();
+    // What was already invested never was in the account's cash.
+    await page.getByRole("button", { name: "Aportar" }).click();
+    dialog = page.getByRole("dialog");
+    await dialog.getByLabel("Valor").fill("2000");
+    await dialog.getByRole("button", { name: "Aportar" }).click();
+    await page.getByText("Aporte registrado.").waitFor();
+    const fresh = await api(page, "GET", `/accounts/${account.id}`);
+    if (fresh.balance_cents !== 1500000) throw new Error(`expected 1500000 cents in cash, got ${fresh.balance_cents}`);
+    if (fresh.invested_cents !== 1200000) throw new Error(`expected 1200000 cents invested, got ${fresh.invested_cents}`);
+  });
+  await shot(page, "03a-account-with-investment");
+
+  await check("a monthly bill is registered and paid from the account on the monthly page", async () => {
+    await api(page, "PATCH", "/wedding", { monthly_income_cents: 800000 });
+    await page.goto(`${BASE}/mensal`);
+    await page.getByRole("heading", { name: "Controle mensal" }).waitFor();
+    await page.getByRole("button", { name: "Cadastrar uma despesa" }).click();
+    let dialog = page.getByRole("dialog");
+    await dialog.getByLabel("Descrição").fill("Aluguel");
+    await dialog.getByLabel("Valor esperado").fill("1800");
+    await dialog.getByRole("button", { name: "Salvar" }).click();
+    await page.getByText("Despesa cadastrada.").waitFor();
+    await page.getByRole("button", { name: "Pagar", exact: true }).click();
+    dialog = page.getByRole("dialog");
+    await dialog.getByLabel(/Saiu de qual conta/).selectOption({ label: "Conta do casamento" });
+    await dialog.getByRole("button", { name: "Marcar como paga" }).click();
+    await page.getByText("Despesa marcada como paga.").waitFor();
+    await page.locator(".recharts-surface").first().waitFor();
+    const report = await api(page, "GET", "/reports/monthly");
+    if (report.totals.bills_cents !== 180000) throw new Error(`expected 180000 cents of bills, got ${report.totals.bills_cents}`);
+    if (report.bills[0].status !== "paid") throw new Error(`bill is ${report.bills[0].status}`);
+    const fresh = await api(page, "GET", `/accounts/${account.id}`);
+    if (fresh.balance_cents !== 1320000) throw new Error(`expected 1320000 cents in cash, got ${fresh.balance_cents}`);
+  });
+  await shot(page, "03c-monthly");
 
   await check("a bank statement is imported and reconciled on screen", async () => {
     const today = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo" }).format(new Date());
@@ -227,8 +273,11 @@ async function demoWedding(browser) {
   const contracts = await api(page, "GET", "/contracts").catch(() => []);
   const accounts = await api(page, "GET", "/accounts").catch(() => []);
   const imports = await api(page, "GET", "/statement_imports").catch(() => []);
+  // The account that has investments inside shows the most of its page.
+  const account = accounts.find((item) => item.invested_cents > 0) ?? accounts[0];
   const screens = [
     ["/", "Painel"],
+    ["/mensal", "Controle mensal"],
     ["/orcamento", "Orçamento"],
     ["/fornecedores", "Fornecedores"],
     ["/contratos", "Contratos"],
@@ -236,7 +285,7 @@ async function demoWedding(browser) {
     ["/parcelas", "Parcelas"],
     ["/pagamentos", "Pagamentos"],
     ["/contas", "Contas"],
-    accounts[0] && [`/contas/${accounts[0].id}`, accounts[0].name],
+    account && [`/contas/${account.id}`, account.name],
     ["/extratos", "Extratos"],
     imports[0] && [`/extratos/${imports[0].id}`, "Conciliar extrato"],
     ["/convidados", "Convidados"],
@@ -256,20 +305,25 @@ async function demoWedding(browser) {
     await shot(page, `demo${path === "/" ? "-painel" : path.replaceAll("/", "-")}`);
   }
 
-  await check("the dashboard fits a phone without horizontal scroll", async () => {
-    await page.setViewportSize({ width: 375, height: 812 });
-    await page.goto(`${BASE}/`);
-    await page.getByRole("heading", { name: "Painel" }).waitFor();
-    await page.waitForLoadState("networkidle");
-    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-    if (overflow > 1) throw new Error(`page is ${overflow}px wider than the screen`);
-    // Money is never cut short: no figure may be wider than the box it sits in.
-    const clipped = await page.evaluate(() =>
-      [...document.querySelectorAll(".tabular")].filter((node) => node.scrollWidth > node.clientWidth + 1).map((node) => node.textContent),
-    );
-    if (clipped.length) throw new Error(`clipped figures: ${clipped.join(" | ")}`);
-  });
-  await shot(page, "demo-painel-mobile");
+  await page.setViewportSize({ width: 375, height: 812 });
+  for (const [path, heading, name] of [
+    ["/", "Painel", "painel"],
+    ["/mensal", "Controle mensal", "mensal"],
+  ]) {
+    await check(`${path} fits a phone without horizontal scroll`, async () => {
+      await page.goto(`${BASE}${path}`);
+      await page.getByRole("heading", { name: heading, level: 1 }).waitFor();
+      await page.waitForLoadState("networkidle");
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      if (overflow > 1) throw new Error(`page is ${overflow}px wider than the screen`);
+      // Money is never cut short: no figure may be wider than the box it sits in.
+      const clipped = await page.evaluate(() =>
+        [...document.querySelectorAll(".tabular")].filter((node) => node.scrollWidth > node.clientWidth + 1).map((node) => node.textContent),
+      );
+      if (clipped.length) throw new Error(`clipped figures: ${clipped.join(" | ")}`);
+    });
+    await shot(page, `demo-${name}-mobile`);
+  }
   await context.close();
 }
 

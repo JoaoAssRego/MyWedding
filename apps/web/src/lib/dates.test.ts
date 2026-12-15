@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { daysBetween, formatDate, formatLongDate, formatMonth, formatShortDate, todayISO } from "./dates";
+import { addMonths, daysBetween, formatDate, formatLongDate, formatMonth, formatShortDate, lastDayOfMonth, monthKey, todayISO } from "./dates";
 
 describe("dates", () => {
   it("formats a calendar day without shifting it across time zones", () => {
@@ -23,6 +23,19 @@ describe("dates", () => {
   it("counts whole days, across a daylight saving change too", () => {
     expect(daysBetween("2027-01-15", "2027-10-09")).toBe(267);
     expect(daysBetween("2027-01-15", "2027-01-10")).toBe(-5);
+  });
+
+  it("walks months across the turn of the year", () => {
+    expect(monthKey("2027-01-15")).toBe("2027-01");
+    expect(addMonths("2027-01", 1)).toBe("2027-02");
+    expect(addMonths("2027-01", -1)).toBe("2026-12");
+    expect(addMonths("2026-11", 14)).toBe("2028-01");
+  });
+
+  it("finds the last day of a month, leap years included", () => {
+    expect(lastDayOfMonth("2027-02")).toBe("2027-02-28");
+    expect(lastDayOfMonth("2028-02")).toBe("2028-02-29");
+    expect(lastDayOfMonth("2027-12")).toBe("2027-12-31");
   });
 
   it("writes today as the local calendar day", () => {

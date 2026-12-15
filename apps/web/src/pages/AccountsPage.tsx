@@ -10,45 +10,20 @@ import { api, fieldError } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { formatDate } from "@/lib/dates";
 import { useApiMutation, useApiQuery } from "@/lib/hooks";
-import { ACCOUNT_KINDS, YIELD_KINDS, yieldLabel } from "@/lib/labels";
-import { formatCents, parseCents } from "@/lib/money";
-import type { Account, AccountKind, YieldKind } from "@/lib/types";
+import { ACCOUNT_KINDS } from "@/lib/labels";
+import { formatCents } from "@/lib/money";
+import type { Account, AccountKind, Investment } from "@/lib/types";
 
 // A dialog is either closed (null), creating, or editing one record.
 type Editing<T> = { record?: T } | null;
-
-// The API accepts a rate up to 1000% (accounts.yield_rate_bps in 0..100_000).
-const MAX_BPS = 100_000;
-
-/**
- * "110" -> 11000, "12,5" -> 1250: a percentage typed by a person, in basis
- * points. Percent × 100 is the same arithmetic as reais × 100, so the parser
- * that reads the digits of an amount gives the exact integer with no parseFloat.
- */
-function parseBps(text: string): number | null {
-  const bps = parseCents(text);
-  return bps !== null && bps >= 0 && bps <= MAX_BPS ? bps : null;
-}
-
-/** 11000 -> "110", 1250 -> "12,5", for the input. */
-function bpsToInput(bps: number): string {
-  const fraction = String(bps % 100).padStart(2, "0").replace(/0+$/, "");
-  return `${Math.floor(bps / 100)}${fraction ? `,${fraction}` : ""}`;
-}
 
 function AccountDialog({ editing, onClose }: { editing: { record?: Account }; onClose: () => void }) {
   const record = editing.record;
   const [name, setName] = useState(record?.name ?? "");
   const [kind, setKind] = useState<AccountKind>(record?.kind ?? "checking");
   const [institution, setInstitution] = useState(record?.institution ?? "");
-  const [yieldKind, setYieldKind] = useState<YieldKind>(record?.yield_kind ?? "none");
-  const [rateText, setRateText] = useState(record && record.yield_kind !== "none" ? bpsToInput(record.yield_rate_bps) : "");
-  const contribution = useMoneyField(record?.monthly_contribution_cents);
   const opening = useMoneyField();
 
-  const rateBps = yieldKind === "none" ? 0 : parseBps(rateText);
-  // An empty contribution means the couple saves nothing in this account.
-  const contributionCents = contribution.text.trim() === "" ? 0 : contribution.cents;
   const openingInvalid = opening.text.trim() !== "" && opening.cents === null;
 
   const save = useApiMutation(
@@ -57,9 +32,6 @@ function AccountDialog({ editing, onClose }: { editing: { record?: Account }; on
         name,
         kind,
         institution: institution.trim() === "" ? null : institution.trim(),
-        yield_kind: yieldKind,
-        yield_rate_bps: rateBps,
-        monthly_contribution_cents: contributionCents,
       };
       return record
         ? api.patch<Account>(`/accounts/${record.id}`, body)
@@ -77,7 +49,7 @@ function AccountDialog({ editing, onClose }: { editing: { record?: Account }; on
     <Modal open onOpenChange={onClose} title={record ? "Editar conta" : "Nova conta"}>
       <form onSubmit={submit} className="space-y-4">
         <Field label="Nome" error={fieldError(save.error, "name")}>
-          <Input required autoFocus maxLength={80} placeholder="Reserva do casamento" value={name} onChange={(event) => setName(event.target.value)} />
+          <Input required autoFocus maxLength={80} placeholder="Nubank, Conta do casal…" value={name} onChange={(event) => setName(event.target.value)} />
         </Field>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Tipo" error={fieldError(save.error, "kind")}>
@@ -92,52 +64,12 @@ function AccountDialog({ editing, onClose }: { editing: { record?: Account }; on
           <Field label="Banco ou corretora" optional error={fieldError(save.error, "institution")}>
             <Input maxLength={80} placeholder="Nubank, Itaú, XP…" value={institution} onChange={(event) => setInstitution(event.target.value)} />
           </Field>
-          <Field label="Rendimento" error={fieldError(save.error, "yield_kind")}>
-            <Select required value={yieldKind} onChange={(event) => setYieldKind(event.target.value as YieldKind)}>
-              {Object.entries(YIELD_KINDS).map(([value, label]) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
-            </Select>
-          </Field>
-          {yieldKind !== "none" && (
-            <Field
-              label={yieldKind === "cdi_percent" ? "Percentual do CDI" : "Taxa ao ano"}
-              hint={yieldKind === "cdi_percent" ? "Ex.: 110 para 110% do CDI." : "Ex.: 12,5 para 12,5% ao ano."}
-              error={
-                fieldError(save.error, "yield_rate_bps") ??
-                (rateText.trim() !== "" && rateBps === null ? "Digitem um percentual, como 110 ou 12,5." : undefined)
-              }
-            >
-              <div className="relative">
-                <Input
-                  required
-                  inputMode="decimal"
-                  autoComplete="off"
-                  className="tabular pr-8 text-right"
-                  aria-invalid={rateText.trim() !== "" && rateBps === null}
-                  value={rateText}
-                  onChange={(event) => setRateText(event.target.value)}
-                />
-                <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-muted">%</span>
-              </div>
-            </Field>
-          )}
         </div>
-        <Field
-          label="Quanto vocês guardam nesta conta por mês"
-          optional
-          hint="Entra na projeção de caixa como aporte mensal."
-          error={fieldError(save.error, "monthly_contribution_cents")}
-        >
-          <MoneyInput value={contribution.text} onChange={contribution.setText} />
-        </Field>
         {!record && (
           <Field
-            label="Saldo hoje"
+            label="Saldo em conta hoje"
             optional
-            hint="Quanto há na conta agora. Vira o primeiro saldo conferido; dá para informar depois."
+            hint="Só o dinheiro parado na conta. O que está investido entra depois, como um investimento dentro dela."
             error={fieldError(save.error, "opening_balance_cents", "balance_cents") ?? (openingInvalid ? "Digitem um valor, como 15.000,00." : undefined)}
           >
             <MoneyInput value={opening.text} onChange={opening.setText} />
@@ -148,7 +80,7 @@ function AccountDialog({ editing, onClose }: { editing: { record?: Account }; on
           <Button variant="secondary" onClick={onClose}>
             Cancelar
           </Button>
-          <Button type="submit" disabled={save.isPending || rateBps === null || contributionCents === null || openingInvalid}>
+          <Button type="submit" disabled={save.isPending || openingInvalid}>
             Salvar
           </Button>
         </ModalActions>
@@ -159,12 +91,15 @@ function AccountDialog({ editing, onClose }: { editing: { record?: Account }; on
 
 function AccountCard({
   account,
+  investments,
   busy,
   onEdit,
   onArchive,
   onDelete,
 }: {
   account: Account;
+  /** The account's active investments. */
+  investments: Investment[];
   busy: boolean;
   onEdit: () => void;
   onArchive: () => void;
@@ -212,7 +147,7 @@ function AccountCard({
       <div className="flex-1 px-5 py-4">
         {account.balance_cents === null ? (
           <>
-            <p className="text-xs font-medium tracking-wide text-muted uppercase">Saldo</p>
+            <p className="text-xs font-medium tracking-wide text-muted uppercase">Saldo em conta</p>
             <p className="mt-1 font-display text-xl text-ink-soft">Sem saldo informado</p>
             <p className="mt-0.5 text-xs text-ink-soft">
               Informem quanto há na conta na{" "}
@@ -224,7 +159,7 @@ function AccountCard({
           </>
         ) : (
           <Stat
-            label="Saldo"
+            label="Saldo em conta"
             value={formatCents(account.balance_cents)}
             tone={account.balance_cents < 0 ? "danger" : undefined}
             hint={
@@ -247,20 +182,25 @@ function AccountCard({
 
       <dl className="grid grid-cols-2 gap-4 border-t border-line px-5 py-3 text-sm">
         <div>
-          <dt className="text-xs text-muted">Rendimento</dt>
-          <dd className="mt-0.5">{yieldLabel(account.yield_kind, account.yield_rate_bps)}</dd>
+          <dt className="text-xs text-muted">Investido</dt>
+          <dd className="tabular mt-0.5">
+            {investments.length > 0 ? formatCents(account.invested_cents) : <span className="text-muted">Nada</span>}
+          </dd>
+          {investments.length > 0 && (
+            <dd className="mt-0.5 text-xs text-ink-soft">
+              {investments.length === 1 ? investments[0]!.name : `${investments.length} investimentos`}
+            </dd>
+          )}
         </div>
         <div>
-          <dt className="text-xs text-muted">Aporte mensal</dt>
-          <dd className="tabular mt-0.5">
-            {account.monthly_contribution_cents > 0 ? formatCents(account.monthly_contribution_cents) : <span className="text-muted">Nenhum</span>}
-          </dd>
+          <dt className="text-xs text-muted">Total nesta conta</dt>
+          <dd className="tabular mt-0.5 font-medium">{formatCents((account.balance_cents ?? 0) + account.invested_cents)}</dd>
         </div>
       </dl>
 
       <div className="border-t border-line px-5 py-3">
         <Link to={detail} className="text-sm text-accent hover:underline">
-          Movimentações e saldos conferidos
+          Investimentos, movimentações e saldos conferidos
         </Link>
       </div>
     </Card>
@@ -269,6 +209,9 @@ function AccountCard({
 
 export function AccountsPage() {
   const accounts = useApiQuery<Account[]>(["accounts"], "/accounts");
+  // Only for the names and the monthly contributions; the totals come with each account.
+  const investments = useApiQuery<Investment[]>(["investments"], "/investments");
+  const held = (investments.data ?? []).filter((investment) => !investment.archived);
   const toast = useToast();
 
   const [dialog, setDialog] = useState<Editing<Account>>(null);
@@ -290,6 +233,7 @@ export function AccountsPage() {
           <AccountCard
             key={account.id}
             account={account}
+            investments={held.filter((investment) => investment.account_id === account.id)}
             busy={archive.isPending}
             onEdit={() => setDialog({ record: account })}
             onArchive={() => archive.mutate({ account, archived: !account.archived })}
@@ -304,7 +248,7 @@ export function AccountsPage() {
     <>
       <PageHeader
         title="Contas"
-        description="Onde está o dinheiro do casamento: quanto há em cada conta, quanto rende e quanto vocês guardam por mês."
+        description="Onde está o dinheiro do casamento: o saldo de cada conta e, dentro dela, o que está investido."
         actions={
           <Button onClick={() => setDialog({})}>
             <Plus /> Conta
@@ -320,7 +264,7 @@ export function AccountsPage() {
                 <EmptyState
                   icon={Landmark}
                   title="Nenhuma conta ainda"
-                  description="Cadastrem a conta, a poupança ou o investimento onde o dinheiro do casamento está guardado. É daí que sai a projeção de caixa."
+                  description="Cadastrem a conta e o saldo que há nela hoje. Os investimentos (CDB, caixinha, Tesouro) entram depois, dentro da conta. É daí que sai a projeção de caixa."
                   action={
                     <Button onClick={() => setDialog({})}>
                       <Plus /> Cadastrar a primeira conta
@@ -333,19 +277,25 @@ export function AccountsPage() {
 
           const active = data.filter((account) => !account.archived);
           const archived = data.filter((account) => account.archived);
-          const total = active.reduce((sum, account) => sum + (account.balance_cents ?? 0), 0);
-          const monthly = active.reduce((sum, account) => sum + account.monthly_contribution_cents, 0);
+          const cash = active.reduce((sum, account) => sum + (account.balance_cents ?? 0), 0);
+          const invested = active.reduce((sum, account) => sum + account.invested_cents, 0);
+          const activeIds = new Set(active.map((account) => account.id));
+          const monthly = held
+            .filter((investment) => activeIds.has(investment.account_id))
+            .reduce((sum, investment) => sum + investment.monthly_contribution_cents, 0);
 
           return (
             <div className="space-y-5">
-              <Card className="grid grid-cols-1 gap-x-6 gap-y-5 px-5 py-5 sm:grid-cols-2">
+              <Card className="grid grid-cols-2 gap-x-6 gap-y-5 px-5 py-5 lg:grid-cols-4">
                 <Stat
-                  label="Saldo total"
-                  value={formatCents(total)}
-                  tone={total < 0 ? "danger" : undefined}
+                  label="Saldo em conta"
+                  value={formatCents(cash)}
+                  tone={cash < 0 ? "danger" : undefined}
                   hint={active.length === 1 ? "1 conta ativa" : `Soma de ${active.length} contas ativas`}
                 />
-                <Stat label="Guardado por mês" value={formatCents(monthly)} hint="Soma dos aportes mensais" />
+                <Stat label="Investido" value={formatCents(invested)} hint="O que está aplicado dentro das contas" />
+                <Stat label="Total" value={formatCents(cash + invested)} tone={cash + invested < 0 ? "danger" : undefined} hint="Saldo em conta mais investido" />
+                <Stat label="Guardado por mês" value={formatCents(monthly)} hint="Soma dos aportes mensais dos investimentos" />
               </Card>
 
               {active.length === 0 ? (
@@ -373,7 +323,7 @@ export function AccountsPage() {
         open={deleting !== null}
         onOpenChange={() => setDeleting(null)}
         title={`Excluir ${deleting?.name ?? "conta"}?`}
-        description="Os saldos conferidos da conta são excluídos junto. Uma conta com movimentações, pagamentos ou extratos não pode ser excluída: nesse caso, arquivem."
+        description="Os saldos conferidos da conta são excluídos junto. Uma conta com investimentos, movimentações, pagamentos ou extratos não pode ser excluída: nesse caso, arquivem."
         pending={remove.isPending}
         onConfirm={() => deleting && remove.mutate(deleting)}
       />

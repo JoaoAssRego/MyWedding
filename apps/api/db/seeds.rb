@@ -1,5 +1,6 @@
 # Demo data for development: one couple, a budget, vendors with contracts in
-# different states (paid, partial, overdue, future) and savings accounts.
+# different states (paid, partial, overdue, future), accounts with an
+# investment inside, and the bills of the month.
 #
 #   docker compose run --rm api bin/rails db:seed
 #
@@ -40,17 +41,26 @@ Tenant.with(wedding) do
   end
 
   checking = Account.create!(name: "Conta corrente", kind: "checking", institution: "Banco do Brasil")
-  savings = Account.create!(
-    name: "Reserva do casamento", kind: "investment", institution: "Nubank",
-    yield_kind: "cdi_percent", yield_rate_bps: 10_000, monthly_contribution_cents: 3_500_00
-  )
+  nubank = Account.create!(name: "Nubank", kind: "checking", institution: "Nubank")
   checking.balance_snapshots.create!(observed_on: today << 4, balance_cents: 9_000_00, note: "Saldo inicial")
-  savings.balance_snapshots.create!(observed_on: today << 4, balance_cents: 22_000_00, note: "Saldo inicial")
+  nubank.balance_snapshots.create!(observed_on: today << 4, balance_cents: 4_000_00, note: "Saldo inicial")
+
+  # The savings live inside the Nubank account, as an investment of their own.
+  reserve = nubank.investments.create!(
+    name: "Caixinha do casamento", kind: "cdb", yield_kind: "cdi_percent", yield_rate_bps: 10_000,
+    monthly_contribution_cents: 3_500_00
+  )
+  Investments::Ledger.move!(
+    investment: reserve, kind: "deposit", amount_cents: 22_000_00, occurred_on: today << 4,
+    description: "Valor inicial", through_account: false
+  )
   3.times do |index|
-    savings.account_entries.create!(
-      kind: "deposit", amount_cents: 3_500_00, occurred_on: (today << (3 - index)), description: "Aporte mensal"
+    Investments::Ledger.move!(
+      investment: reserve, kind: "deposit", amount_cents: 3_500_00, occurred_on: (today << (3 - index)),
+      description: "Aporte mensal", through_account: false
     )
   end
+  Investments::Ledger.set_value!(investment: reserve, value_cents: 33_480_00, observed_on: today - 2)
 
   venue = Vendor.create!(name: "Casarão do Paraíso", category: categories["Espaço"], phone: "(19) 3333-0000")
   photographer = Vendor.create!(name: "Gauss Fotografia", category: categories["Fotografia"], email: "contato@gauss.example")
@@ -107,6 +117,38 @@ Tenant.with(wedding) do
                   category: categories["Trajes"], description: "Prova do vestido" },
     allocations: []
   )
+
+  # The month outside the wedding: what the couple pays to live.
+  wedding.update!(monthly_income_cents: 15_800_00)
+  due_day = ->(day) { Date.new(today.year, today.month, day) << 3 }
+  rent = Bill.create!(description: "Aluguel", category: "housing", amount_cents: 2_400_00, first_due_on: due_day.(5))
+  Bill.create!(description: "Condomínio", category: "housing", amount_cents: 620_00, first_due_on: due_day.(10))
+  energy = Bill.create!(description: "Luz", category: "utilities", amount_cents: 210_00, first_due_on: due_day.(12))
+  Bill.create!(description: "Internet", category: "utilities", amount_cents: 119_90, first_due_on: due_day.(15))
+  card = Bill.create!(description: "Fatura do cartão", category: "card", amount_cents: 1_800_00,
+    first_due_on: due_day.(20))
+  Bill.create!(description: "Financiamento do carro", category: "debt", amount_cents: 980_00,
+    first_due_on: due_day.(25), ends_on: due_day.(25) >> 20)
+  Bill.create!(description: "Academia", category: "health", amount_cents: 129_90, first_due_on: due_day.(8))
+  Bill.create!(description: "Streaming", category: "subscriptions", amount_cents: 55_90, first_due_on: due_day.(18))
+  Bill.create!(description: "IPVA", category: "transport", amount_cents: 1_450_00, recurrence: "yearly",
+    first_due_on: Date.new(today.year, 1, 20) >> 12)
+
+  # The three months before this one are settled; this month is paid up to today.
+  Bill.find_each do |bill|
+    (0..3).each do |back|
+      month = today.beginning_of_month << back
+      due_on = bill.due_on_in(month)
+      next unless due_on && due_on <= today
+
+      amount = bill == card ? 1_500_00 + (back * 137_00) : bill.amount_cents
+      amount = 187_40 if bill == energy && back.zero?
+      Bills::Occurrences.set!(bill: bill, month: month, amount_cents: amount, paid_on: due_on,
+        account: bill == rent && back.zero? ? nubank : nil)
+    end
+  end
+  # The card invoice of next month is already known to be higher.
+  Bills::Occurrences.set!(bill: card, month: today.beginning_of_month >> 1, amount_cents: 2_350_00)
 
   [ [ "Carla e Pedro Almeida", 2, "Família da noiva" ], [ "Tia Helena", 1, "Família do noivo" ],
     [ "Marcos Oliveira", 2, "Amigos" ], [ "Família Tanaka", 4, "Amigos" ] ].each do |(name, size, group)|

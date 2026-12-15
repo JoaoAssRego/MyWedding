@@ -23,6 +23,7 @@ const ContractsPage = page(() => import("./pages/ContractsPage"), "ContractsPage
 const DashboardPage = page(() => import("./pages/DashboardPage"), "DashboardPage");
 const GuestsPage = page(() => import("./pages/GuestsPage"), "GuestsPage");
 const InstallmentsPage = page(() => import("./pages/InstallmentsPage"), "InstallmentsPage");
+const MonthlyPage = page(() => import("./pages/MonthlyPage"), "MonthlyPage");
 const PaymentsPage = page(() => import("./pages/PaymentsPage"), "PaymentsPage");
 const PublicWeddingPage = page(() => import("./pages/public/PublicWeddingPage"), "PublicWeddingPage");
 const SettingsPage = page(() => import("./pages/SettingsPage"), "SettingsPage");
@@ -78,6 +79,7 @@ export function App() {
 
         <Route element={<RequireSession />}>
           <Route index element={<DashboardPage />} />
+          <Route path="/mensal" element={<MonthlyPage />} />
           <Route path="/orcamento" element={<BudgetPage />} />
           <Route path="/fornecedores" element={<VendorsPage />} />
           <Route path="/contratos" element={<ContractsPage />} />

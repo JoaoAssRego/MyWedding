@@ -37,6 +37,11 @@
      chroma, colour-blind separation, contrast on white): do not swap by eye. */
   --color-series-balance: #2f6ca8;
   --color-series-due: #c2623f;
+  /* The monthly outlook stacks the same validated pair: the bills of the
+     month in the blue, the wedding installments in the colour they already
+     have in the cash flow chart. */
+  --color-series-bills: #2f6ca8;
+  --color-series-wedding: #c2623f;
 
   --shadow-card: 0 1px 2px rgb(42 36 32 / 0.04), 0 1px 1px rgb(42 36 32 / 0.03);
   --shadow-pop: 0 12px 32px rgb(42 36 32 / 0.16), 0 2px 6px rgb(42 36 32 / 0.08);

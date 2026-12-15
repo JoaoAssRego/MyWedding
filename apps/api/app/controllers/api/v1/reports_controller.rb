@@ -11,6 +11,13 @@ module Api
         render_data(Serialize.cash_flow(::Reports::CashFlow.call(wedding: Current.wedding)))
       end
 
+      # GET /reports/monthly?month=2027-01 — the month's bills and installments,
+      # expected against paid. Without a month, the current one.
+      def monthly
+        month = parse_month_param(:month) || Date.current.beginning_of_month
+        render_data(Serialize.monthly(::Reports::Monthly.call(wedding: Current.wedding, month: month)))
+      end
+
       # GET /dashboard — the first screen in one request.
       def dashboard
         render_data(Serialize.dashboard(::Reports::Dashboard.call(wedding: Current.wedding)))

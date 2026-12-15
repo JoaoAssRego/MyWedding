@@ -1,4 +1,15 @@
-import type { AccountKind, EntryKind, PaymentMethod, Role, RsvpStatus, YieldKind } from "./types";
+import type {
+  AccountKind,
+  BillCategory,
+  BillRecurrence,
+  EntryKind,
+  InvestmentEntryKind,
+  InvestmentKind,
+  PaymentMethod,
+  Role,
+  RsvpStatus,
+  YieldKind,
+} from "./types";
 
 // The API speaks in English identifiers; these are the words people read.
 
@@ -14,8 +25,45 @@ export const PAYMENT_METHODS: Record<PaymentMethod, string> = {
 export const ACCOUNT_KINDS: Record<AccountKind, string> = {
   checking: "Conta corrente",
   savings: "Poupança",
-  investment: "Investimento",
+  brokerage: "Corretora",
   cash: "Dinheiro em espécie",
+};
+
+export const INVESTMENT_KINDS: Record<InvestmentKind, string> = {
+  cdb: "CDB, RDB ou caixinha",
+  lci_lca: "LCI ou LCA",
+  treasury: "Tesouro Direto",
+  fund: "Fundo",
+  savings: "Poupança",
+  stocks: "Ações",
+  other: "Outro",
+};
+
+export const INVESTMENT_ENTRY_KINDS: Record<InvestmentEntryKind, string> = {
+  deposit: "Aporte",
+  withdrawal: "Resgate",
+  yield: "Rendimento",
+};
+
+export const BILL_CATEGORIES: Record<BillCategory, string> = {
+  housing: "Moradia",
+  utilities: "Contas da casa",
+  food: "Alimentação",
+  transport: "Transporte",
+  health: "Saúde",
+  education: "Educação",
+  subscriptions: "Assinaturas",
+  card: "Cartão de crédito",
+  debt: "Empréstimos e financiamentos",
+  leisure: "Lazer",
+  personal: "Pessoal",
+  other: "Outros",
+};
+
+export const BILL_RECURRENCES: Record<BillRecurrence, string> = {
+  monthly: "Todo mês",
+  yearly: "Todo ano",
+  once: "Uma vez só",
 };
 
 export const YIELD_KINDS: Record<YieldKind, string> = {

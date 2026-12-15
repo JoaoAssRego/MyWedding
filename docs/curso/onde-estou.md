@@ -1,6 +1,6 @@
 ---
 tipo: progresso
-atualizado: 2026-12-13
+atualizado: 2026-12-14
 modulo_atual: 5
 aula_atual: "5.7"
 aliases:
@@ -20,6 +20,11 @@ antes de uma aula, e é reescrita ao final de cada sessão — o histórico fica
 > código ([mudança de rota](00-plano-de-estudos.md#mudança-de-rota-12122026),
 > [método novo](como-ensinar.md#papéis)).
 >
+> **Em 14/12/2026 entraram duas coisas pedidas pelo João:** investimento separado da conta
+> ([ADR 0011](../adr/0011-investments-inside-accounts.md)) e o **controle mensal** de gastos
+> ([ADR 0012](../adr/0012-monthly-bills-as-rules.md)). Estão num branch, **sem commit**
+> ([Estado](#estado)).
+>
 > No **aprendizado**, o João segue no **módulo 5 — Rails API e Postgres**: aulas 5.1 a 5.6
 > fechadas (a 5.6 em 06/12), e a [5.7 — teste contra o Postgres](modulo-05/05-7-teste-contra-o-postgres.md)
 > em andamento, [reapontada](modulo-05/05-7-teste-contra-o-postgres.md#reapontada-em-12122026)
@@ -27,6 +32,67 @@ antes de uma aula, e é reescrita ao final de cada sessão — o histórico fica
 > [revisão oral](modulo-05/README.md#revisão-oral-de-fechamento) do módulo.
 
 ## Estado
+
+### Sessão de 14/12/2026: investimentos e controle mensal
+
+O João pediu duas coisas, e as duas estão prontas no branch
+`claude/investment-account-financial-dashboard-4ad420` (worktree em `.claude/worktrees/`),
+**sem commit e sem push**: falta ele olhar e mandar commitar.
+
+- **Conta é onde o dinheiro está; investimento é uma posição dentro dela.** A conta tem só o
+  saldo em dinheiro. Cada investimento tem nome, tipo, rendimento, aporte mensal e um
+  histórico próprio (aporte, resgate, rendimento); o valor dele é a soma do histórico.
+  Aportar e resgatar podem passar pela conta, e aí a retirada ou o depósito na conta nasce
+  junto. "Atualizar valor" grava a diferença como rendimento. Tela: a página de cada conta
+  (`/contas/:id`) ganhou a seção Investimentos; `/contas` mostra saldo em conta, investido e
+  total.
+- **Controle mensal** (`/mensal`, no menu em Visão geral): renda do mês, gasto esperado, já
+  pago, falta pagar e sobra; gráfico dos próximos doze meses contra a renda; as despesas do
+  mês para marcar como pagas (podendo sair de uma conta), ajustar o valor só daquele mês ou
+  dizer que não teve; as parcelas do casamento que vencem no mês; a divisão por categoria; e
+  o cadastro das despesas (uma vez, todo mês, todo ano). O Painel ganhou o resumo do mês.
+- **O que mudou no que já existia:** o tipo de conta "Investimento" virou "Corretora"; taxa de
+  rendimento e aporte mensal saíram da conta e foram para o investimento. Conta antiga que
+  tinha rendimento ou aporte ganha, na migration, um investimento **vazio** com essas
+  configurações: o saldo continua na conta, como dinheiro, até o João aportar. Em produção
+  isso roda no próximo deploy.
+
+Decisões que eu tomei sem perguntar, para o João confirmar ou mudar:
+
+- a renda é **um número só** por casamento, igual para todo mês, e só o dono altera;
+- as despesas do mês **não entram** na projeção de caixa do casamento (ela parte do que já
+  está guardado e dos aportes, que são o que sobra depois das contas; somar de novo contaria
+  duas vezes);
+- pagar uma despesa **sem escolher conta** é o padrão do formulário; escolhendo, vira retirada;
+- excluir uma despesa apaga também os meses pagos dela; para parar sem perder o histórico,
+  usa-se "Termina em".
+
+Verificado em 14/12/2026, no container e no `apps/web`:
+
+- `bin/rails test` → `338 runs, 1223 assertions, 0 failures, 0 errors`;
+- `bin/rubocop` → 175 arquivos, sem infrações; `bin/brakeman` → nenhum aviso;
+- `pnpm typecheck`, `pnpm lint`, `pnpm test` (29 testes) e `pnpm build`, todos passando;
+- migration de ida e volta contra três contas no formato antigo, com o `structure.sql`
+  idêntico depois de `db:rollback STEP=2` e `db:migrate`;
+- **no navegador:** `docker compose --profile e2e run --rm e2e`, agora com a imagem oficial
+  do Playwright e os serviços `web` e `e2e` como escritos → 31 verificações, todas passando.
+  O casal novo cria um investimento pelo formulário, aporta (o saldo da conta cai, o investido
+  sobe), cadastra uma despesa e paga pela conta na tela mensal; depois 15 telas abrem com os
+  dados de demonstração, e o Painel e o Controle mensal cabem num celular. As capturas de
+  `apps/web/e2e/output` foram olhadas, e foi assim que apareceram três defeitos de tela, já
+  corrigidos ([erros da implementação](sistema-implementado.md#erros-da-implementação)).
+
+> [!warning] O que não foi verificado nesta sessão
+> - **`bin/bundler-audit`** não foi rodado de novo (nenhuma gem mudou).
+> - **No navegador, só o caminho feliz** dos formulários novos: criar investimento, aportar,
+>   cadastrar despesa, pagar. Resgatar, atualizar valor, histórico, ajustar o valor do mês,
+>   desfazer pagamento, editar e excluir despesa e alterar a renda estão cobertos pelos testes
+>   da API, não pelo clique.
+> - **A migration em produção** (Supabase). Rodou só no Postgres local.
+> - **Modo escuro** não existe no sistema; as cores do gráfico novo foram validadas só para o
+>   fundo claro.
+
+### Antes disso
 
 Situação em 13/12/2026. **O sistema está na `main`:** a pedido do João, o trabalho foi
 commitado em cinco partes (API, web, CI e deploy, documentação, e uma correção), enviado ao
@@ -43,10 +109,10 @@ O que existe (o mapa completo está em [sistema-implementado.md](sistema-impleme
   convidados e a área pública.
 - **Isolamento entre casamentos em três camadas**, a última no Postgres (RLS), com a aplicação
   conectando como um papel que não é superusuário.
-- **Web React** em `apps/web`: 16 telas, em português.
+- **Web React** em `apps/web`: 17 telas, em português (a 17ª é o controle mensal, de 14/12).
 - **CI** (`.github/workflows/ci.yml`), **imagens de produção** (`apps/api/Dockerfile.vercel`, `docker/`) e
   `compose.production.yaml`.
-- **Documentação:** README reescrito, ADRs 0002 a 0010, e as notas deste vault.
+- **Documentação:** README reescrito, ADRs 0002 a 0012, e as notas deste vault.
 
 Do que o João escreveu, ficaram: `Money` (`app/domain/money.rb`, que ganhou `Money.zero`), o
 `HealthController` e os testes dos dois. O `ContractsController`, o `Contract` e o
@@ -101,6 +167,10 @@ Corrigido em `f438bca`; a execução seguinte passou inteira, API e web.
 
 ## Próximos passos
 
+0. **Olhar o que entrou em 14/12** (contas com investimento, controle mensal), confirmar as
+   [quatro decisões](#sessão-de-14122026-investimentos-e-controle-mensal) e mandar commitar.
+   Para ver: `docker compose up -d`, `docker compose run --rm api bin/rails db:seed`, e
+   `pnpm --dir apps/web dev`; ou as capturas em `apps/web/e2e/output`.
 1. **Colocar no ar: Vercel + Supabase, sem custo** (decisão do João em 13/12/2026, depois de
    não conseguir assinar a Railway; [ADR 0010](../adr/0010-hosting-on-vercel-and-supabase.md)).
    O repositório está pronto e a imagem foi testada localmente como a Vercel a rodaria. Falta
@@ -136,15 +206,28 @@ Do sistema (12/12/2026):
 - [ ] Antes de mandar a página de convidados para a lista: o limite de tentativas fica fraco
   neste arranjo ([ADR 0010](../adr/0010-hosting-on-vercel-and-supabase.md)).
 - [ ] Conferir `localhost` no navegador do João (ver o aviso em [Estado](#estado)).
-- [ ] Rodar uma vez `docker compose --profile e2e run --rm e2e`, com internet boa.
-- [ ] **Decidir a regra do mesmo dia no saldo.** Hoje, saldo conferido em um dia já inclui o
+- [x] ~~Rodar uma vez `docker compose --profile e2e run --rm e2e`~~: rodou em 14/12/2026 com
+  a imagem oficial. Na primeira subida a frio, uma verificação cai com `502` em
+  `/api/v1/session`: o serviço `web` fica "saudável" antes de a API terminar de subir. Na
+  segunda execução passa. Falta um `healthcheck` na `api` para o `web` esperar por ela.
+- [ ] **Controle mensal, o que ficou de fora:** as despesas do mês não entram no resumo por
+  e-mail dos vencimentos; a renda é um número só (sem 13º nem mês diferente); não há
+  importação de fatura de cartão, a fatura é uma despesa com o valor total.
+- [ ] **Investimentos, o que ficou de fora:** não têm vencimento nem carência; a projeção
+  supõe que qualquer um pode ser resgatado no mês em que o caixa acaba. Imposto de renda
+  sobre o rendimento não é calculado.
+- [ ] **Decidir a regra do mesmo dia no saldo.** Ficou mais visível em 14/12/2026: um aporte
+  em investimento ou uma despesa paga pela conta, com data igual ou anterior ao saldo
+  conferido, não mexe no saldo da conta. Os dois formulários avisam, mas a regra segue a
+  mesma. Hoje, saldo conferido em um dia já inclui o
   que foi pago naquele dia. Quem cria a conta com "o saldo de agora" e registra em seguida um
   pagamento de hoje não vê o saldo cair até o próximo saldo conferido. A alternativa (contar o
   que foi registrado *depois* do saldo) erra no caso inverso. É decisão de produto
   ([ADR 0004](../adr/0004-money-installments-and-allocations.md),
   `app/queries/reports/account_balances.rb`).
-- [ ] O banco de desenvolvimento ficou com 4 casamentos "Casamento de teste" criados pelo
-  teste de navegador. `docker compose down -v` seguido de `db:seed` limpa tudo.
+- [ ] O banco de desenvolvimento fica com casamentos "Casamento de teste" criados pelo
+  teste de navegador (o do worktree de 14/12 tem 5). `docker compose down -v` seguido de
+  `db:seed` limpa tudo; `bin/rails db:seed:replant` refaz só os dados.
 - [ ] O "eu escrevo a tarefa de aula" do [método novo](como-ensinar.md#papéis) é leitura do
   Claude; confirmar com o João.
 - [ ] O parágrafo "About this project" do README agora diz que o sistema foi escrito com o

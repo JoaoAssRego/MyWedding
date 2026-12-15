@@ -118,6 +118,59 @@ class DatabaseConstraintsTest < ActiveSupport::TestCase
     end
   end
 
+  # --- investments and bills -------------------------------------------------
+
+  test "an account kind outside the list is refused: an investment is no longer an account" do
+    in_wedding(@wedding) do
+      account = create_account
+      assert_violates("accounts_kind_check") { account.update_column(:kind, "investment") }
+    end
+  end
+
+  test "a deposit into an investment must be greater than zero; yield may be negative but never zero" do
+    in_wedding(@wedding) do
+      investment = create_investment
+      entry = ->(kind, cents) { investment.investment_entries.new(kind: kind, amount_cents: cents, occurred_on: Date.current) }
+
+      assert_violates("investment_entries_amount_cents_check") { entry.("deposit", -1).save(validate: false) }
+      assert_violates("investment_entries_amount_cents_check") { entry.("yield", 0).save(validate: false) }
+      assert entry.("yield", -50_00).save(validate: false)
+    end
+  end
+
+  test "an account entry cannot be deleted while an investment movement points at it" do
+    in_wedding(@wedding) do
+      investment = create_investment(account: create_account(balance_cents: 1_000_00))
+      entry = Investments::Ledger.move!(investment: investment, kind: "deposit", amount_cents: 100_00,
+        occurred_on: Date.current)
+
+      assert_violates("fk_investment_entries_account_entry_id", ActiveRecord::InvalidForeignKey) do
+        entry.account_entry.delete
+      end
+    end
+  end
+
+  test "a bill cannot end before it starts" do
+    in_wedding(@wedding) do
+      bill = create_bill(first_due_on: Date.new(2027, 1, 10))
+      assert_violates("bills_ends_after_it_starts") { bill.update_column(:ends_on, Date.new(2027, 1, 9)) }
+    end
+  end
+
+  test "a bill has one row per month at most, and the month is its first day" do
+    in_wedding(@wedding) do
+      bill = create_bill(first_due_on: Date.new(2027, 1, 10))
+      bill.bill_occurrences.create!(month: Date.new(2027, 1, 1), amount_cents: 100)
+
+      assert_violates("index_bill_occurrences_on_bill_id_and_month", ActiveRecord::RecordNotUnique) do
+        bill.bill_occurrences.new(month: Date.new(2027, 1, 1), amount_cents: 200).save(validate: false)
+      end
+      assert_violates("bill_occurrences_month_is_first_day") do
+        bill.bill_occurrences.new(month: Date.new(2027, 2, 10), amount_cents: 200).save(validate: false)
+      end
+    end
+  end
+
   test "an attachment belongs to a contract or to a payment, never both or neither" do
     in_wedding(@wedding) do
       attachment = Attachment.new(storage_key: "k", filename: "a.pdf", content_type: "application/pdf", byte_size: 10)

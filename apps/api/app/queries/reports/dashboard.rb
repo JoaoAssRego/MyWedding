@@ -6,6 +6,7 @@ module Reports
       cash_flow = CashFlow.call(wedding: wedding, today: today)
       alerts = Alerts.call(wedding: wedding, today: today)
       overdue = alerts.select { |installment| installment.due_on < today }
+      monthly = Monthly.call(wedding: wedding, month: today, today: today)
 
       {
         today: today,
@@ -17,7 +18,9 @@ module Reports
         overdue_count: overdue.size,
         overdue_cents: overdue.sum(&:remaining_cents),
         guests: guest_counts,
-        pending_statement_lines: StatementLine.unresolved.count
+        pending_statement_lines: StatementLine.unresolved.count,
+        # This month at a glance; the monthly page has the rest.
+        month: monthly[:totals].merge(month: monthly[:month], income_cents: monthly[:income_cents])
       }
     end
 

@@ -14,13 +14,16 @@ class TenantIsolationApiTest < ActionDispatch::IntegrationTest
       @installment = @contract.installments.first
       @payment = create_payment(account: @account, amount_cents: 100_00)
       @guest = Guest.create!(name: "Convidada da Ana")
+      @investment = create_investment(account: @account, name: "Caixinha da Ana", balance_cents: 500_00)
+      @bill = create_bill(description: "Aluguel da Ana")
     end
     sign_in @carla
   end
 
   test "lists never include another wedding's rows" do
     %w[/categories /vendors /contracts /installments /payments /accounts /guests /audit_events
-       /account_entries /balance_snapshots /statement_imports /statement_lines /attachments].each do |path|
+       /account_entries /balance_snapshots /statement_imports /statement_lines /attachments
+       /investments /investment_entries /bills].each do |path|
       api_get path
 
       assert_response :ok, "GET #{path}"
@@ -32,7 +35,8 @@ class TenantIsolationApiTest < ActionDispatch::IntegrationTest
     {
       "/categories/#{@category.id}" => nil, "/vendors/#{@vendor.id}" => nil, "/contracts/#{@contract.id}" => nil,
       "/installments/#{@installment.id}" => nil, "/payments/#{@payment.id}" => nil,
-      "/accounts/#{@account.id}" => nil, "/guests/#{@guest.id}" => nil
+      "/accounts/#{@account.id}" => nil, "/guests/#{@guest.id}" => nil,
+      "/investments/#{@investment.id}" => nil, "/bills/#{@bill.id}" => nil
     }.each_key do |path|
       api_get path
 
@@ -66,6 +70,13 @@ class TenantIsolationApiTest < ActionDispatch::IntegrationTest
     api_post "/account_entries", account_id: @account.id, kind: "deposit", amount_cents: 100, occurred_on: "2027-01-10"
     assert_response :not_found
     api_post "/balance_snapshots", account_id: @account.id, observed_on: "2027-01-10", balance_cents: 100
+    assert_response :not_found
+    api_post "/investments", account_id: @account.id, name: "Meu investimento"
+    assert_response :not_found
+    api_post "/investment_entries", investment_id: @investment.id, kind: "withdrawal", amount_cents: 100,
+      occurred_on: "2027-01-10"
+    assert_response :not_found
+    api_put "/bills/#{@bill.id}/occurrences/#{Date.current.strftime('%Y-%m')}", amount_cents: 1
     assert_response :not_found
 
     api_post "/categories", name: "Minha"
@@ -116,5 +127,12 @@ class TenantIsolationApiTest < ActionDispatch::IntegrationTest
     assert_response :ok
     assert_equal 0, data["budget"]["totals"]["contracted_cents"]
     assert_equal 0, data["guests"]["invitations"]
+    assert_equal 0, data["cash_flow"]["opening_balance_cents"]
+
+    api_get "/reports/monthly"
+    assert_response :ok
+    assert_empty data["bills"]
+    assert_empty data["installments"]
+    assert_equal 0, data["totals"]["expected_cents"]
   end
 end

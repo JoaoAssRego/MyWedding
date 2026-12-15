@@ -8,3 +8,6 @@ coverage
 *.log
 # Obsidian: layout da janela muda a cada clique, não é config do vault
 .obsidian/workspace*.json
+
+# pnpm store written by the web container (compose profiles web and e2e)
+.pnpm-store

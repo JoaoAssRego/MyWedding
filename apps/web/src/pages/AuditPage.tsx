@@ -4,9 +4,21 @@ import { Field, Select } from "@/components/ui/form";
 import { Badge, Card, EmptyState, PageHeader, Pager, QueryState, type Tone } from "@/components/ui/layout";
 import { formatDate, formatDateTime } from "@/lib/dates";
 import { useApiPage, useApiQuery } from "@/lib/hooks";
-import { ACCOUNT_KINDS, ENTRY_KINDS, formatBytes, formatPercent, PAYMENT_METHODS, RSVP_STATUSES, YIELD_KINDS } from "@/lib/labels";
+import {
+  ACCOUNT_KINDS,
+  BILL_CATEGORIES,
+  BILL_RECURRENCES,
+  ENTRY_KINDS,
+  formatBytes,
+  formatPercent,
+  INVESTMENT_ENTRY_KINDS,
+  INVESTMENT_KINDS,
+  PAYMENT_METHODS,
+  RSVP_STATUSES,
+  YIELD_KINDS,
+} from "@/lib/labels";
 import { formatCents } from "@/lib/money";
-import type { Account, AuditEvent, Category, Vendor } from "@/lib/types";
+import type { Account, AuditEvent, Bill, Category, Investment, Vendor } from "@/lib/types";
 
 // Every model that includes Auditable in the API.
 const TYPES: Record<string, string> = {
@@ -14,11 +26,15 @@ const TYPES: Record<string, string> = {
   AccountEntry: "Movimentação da conta",
   Attachment: "Anexo",
   BalanceSnapshot: "Saldo conferido",
+  Bill: "Despesa do mês",
+  BillOccurrence: "Mês de uma despesa",
   BudgetLine: "Linha do orçamento",
   Category: "Categoria",
   Contract: "Contrato",
   Guest: "Convidado",
   Installment: "Parcela",
+  Investment: "Investimento",
+  InvestmentEntry: "Movimentação do investimento",
   Payment: "Pagamento",
   StatementImport: "Extrato importado",
   Vendor: "Fornecedor",
@@ -34,11 +50,14 @@ const ACTIONS: Record<string, { verb: string; tone: Tone; details: string }> = {
 
 // The changeset carries column names; these are the words for them.
 const FIELDS: Record<string, string> = {
+  account_entry_id: "Movimentação na conta",
   account_id: "Conta",
   amount_cents: "Valor",
   archived_at: "Arquivada em",
   balance_cents: "Saldo",
+  bill_id: "Despesa",
   byte_size: "Tamanho",
+  category: "Categoria",
   category_id: "Categoria",
   confirmed_count: "Pessoas confirmadas",
   contact_name: "Contato",
@@ -49,17 +68,21 @@ const FIELDS: Record<string, string> = {
   due_on: "Vencimento",
   duplicates_count: "Linhas repetidas",
   email: "E-mail",
+  ends_on: "Termina em",
   file_format: "Formato",
   filename: "Arquivo",
+  first_due_on: "Primeiro vencimento",
   group_name: "Grupo",
   imported_by_id: "Importado por (usuário)",
   institution: "Instituição",
+  investment_id: "Investimento",
   invite_code: "Código do convite",
   kind: "Tipo",
   ledger_balance_cents: "Saldo informado pelo banco",
   ledger_balance_on: "Data do saldo do banco",
   lines_count: "Linhas importadas",
   message: "Mensagem",
+  month: "Mês",
   monthly_contribution_cents: "Aporte mensal",
   name: "Nome",
   note: "Observação",
@@ -75,6 +98,7 @@ const FIELDS: Record<string, string> = {
   period_start: "Início do período",
   phone: "Telefone",
   planned_cents: "Valor orçado",
+  recurrence: "Repete",
   responded_at: "Respondeu em",
   rsvp_status: "Resposta",
   signed_on: "Assinado em",
@@ -93,8 +117,12 @@ const ENUMS: Record<string, Record<string, string>> = {
   "Account.kind": ACCOUNT_KINDS,
   "AccountEntry.kind": ENTRY_KINDS,
   "Attachment.status": { pending: "Aguardando o envio", uploaded: "Enviado" },
+  "Bill.category": BILL_CATEGORIES,
+  "Investment.kind": INVESTMENT_KINDS,
+  "InvestmentEntry.kind": INVESTMENT_ENTRY_KINDS,
   file_format: { ofx: "OFX", csv: "CSV" },
   payment_method: PAYMENT_METHODS,
+  recurrence: BILL_RECURRENCES,
   rsvp_status: RSVP_STATUSES,
   yield_kind: YIELD_KINDS,
 };
@@ -201,9 +229,17 @@ export function AuditPage() {
   const categories = useApiQuery<Category[]>(["categories"], "/categories");
   const vendors = useApiQuery<Vendor[]>(["vendors"], "/vendors");
   const accounts = useApiQuery<Account[]>(["accounts"], "/accounts");
+  const investments = useApiQuery<Investment[]>(["investments"], "/investments");
+  const bills = useApiQuery<Bill[]>(["bills"], "/bills");
   const names = useMemo<Names>(
-    () => ({ category_id: nameMap(categories.data), vendor_id: nameMap(vendors.data), account_id: nameMap(accounts.data) }),
-    [categories.data, vendors.data, accounts.data],
+    () => ({
+      category_id: nameMap(categories.data),
+      vendor_id: nameMap(vendors.data),
+      account_id: nameMap(accounts.data),
+      investment_id: nameMap(investments.data),
+      bill_id: nameMap(bills.data?.map((bill) => ({ id: bill.id, name: bill.description }))),
+    }),
+    [categories.data, vendors.data, accounts.data, investments.data, bills.data],
   );
 
   return (

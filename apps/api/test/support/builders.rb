@@ -40,6 +40,20 @@ module Builders
     account
   end
 
+  # An investment inside an account, holding balance_cents since a month ago.
+  def create_investment(account: nil, name: "Caixinha", balance_cents: nil, **attributes)
+    investment = (account || create_account).investments.create!(name: name, **attributes)
+    if balance_cents
+      Investments::Ledger.move!(investment: investment, kind: "deposit", amount_cents: balance_cents,
+        occurred_on: Date.current - 30, through_account: false)
+    end
+    investment
+  end
+
+  def create_bill(description: "Aluguel", amount_cents: 1_800_00, first_due_on: Date.current, **attributes)
+    Bill.create!(description: description, amount_cents: amount_cents, first_due_on: first_due_on, **attributes)
+  end
+
   def create_contract(total_cents: 3_000_00, count: 3, first_due_on: Date.current + 10, vendor: nil, category: nil,
     description: "Contrato de teste")
     category ||= Category.first || create_category

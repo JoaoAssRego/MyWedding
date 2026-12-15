@@ -140,17 +140,11 @@ CREATE TABLE public.accounts (
     name text NOT NULL,
     kind text DEFAULT 'savings'::text NOT NULL,
     institution text,
-    yield_kind text DEFAULT 'none'::text NOT NULL,
-    yield_rate_bps integer DEFAULT 0 NOT NULL,
-    monthly_contribution_cents bigint DEFAULT 0 NOT NULL,
     archived_at timestamp(6) without time zone,
     created_at timestamp(6) without time zone NOT NULL,
     updated_at timestamp(6) without time zone NOT NULL,
-    CONSTRAINT accounts_kind_check CHECK ((kind = ANY (ARRAY['checking'::text, 'savings'::text, 'investment'::text, 'cash'::text]))),
-    CONSTRAINT accounts_monthly_contribution_check CHECK ((monthly_contribution_cents >= 0)),
-    CONSTRAINT accounts_name_present CHECK ((btrim(name) <> ''::text)),
-    CONSTRAINT accounts_yield_kind_check CHECK ((yield_kind = ANY (ARRAY['none'::text, 'cdi_percent'::text, 'fixed_annual'::text]))),
-    CONSTRAINT accounts_yield_rate_bps_check CHECK (((yield_rate_bps >= 0) AND (yield_rate_bps <= 100000)))
+    CONSTRAINT accounts_kind_check CHECK ((kind = ANY (ARRAY['checking'::text, 'savings'::text, 'brokerage'::text, 'cash'::text]))),
+    CONSTRAINT accounts_name_present CHECK ((btrim(name) <> ''::text))
 );
 
 ALTER TABLE ONLY public.accounts FORCE ROW LEVEL SECURITY;
@@ -307,6 +301,92 @@ CREATE SEQUENCE public.balance_snapshots_id_seq
 --
 
 ALTER SEQUENCE public.balance_snapshots_id_seq OWNED BY public.balance_snapshots.id;
+
+
+--
+-- Name: bill_occurrences; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.bill_occurrences (
+    id bigint NOT NULL,
+    wedding_id bigint NOT NULL,
+    bill_id bigint NOT NULL,
+    month date NOT NULL,
+    amount_cents bigint NOT NULL,
+    paid_on date,
+    account_entry_id bigint,
+    created_at timestamp(6) without time zone NOT NULL,
+    updated_at timestamp(6) without time zone NOT NULL,
+    CONSTRAINT bill_occurrences_amount_cents_check CHECK ((amount_cents >= 0)),
+    CONSTRAINT bill_occurrences_entry_needs_payment CHECK (((account_entry_id IS NULL) OR (paid_on IS NOT NULL))),
+    CONSTRAINT bill_occurrences_month_is_first_day CHECK ((EXTRACT(day FROM month) = (1)::numeric))
+);
+
+ALTER TABLE ONLY public.bill_occurrences FORCE ROW LEVEL SECURITY;
+
+
+--
+-- Name: bill_occurrences_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.bill_occurrences_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: bill_occurrences_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.bill_occurrences_id_seq OWNED BY public.bill_occurrences.id;
+
+
+--
+-- Name: bills; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.bills (
+    id bigint NOT NULL,
+    wedding_id bigint NOT NULL,
+    description text NOT NULL,
+    category text DEFAULT 'other'::text NOT NULL,
+    amount_cents bigint NOT NULL,
+    recurrence text DEFAULT 'monthly'::text NOT NULL,
+    first_due_on date NOT NULL,
+    ends_on date,
+    notes text,
+    created_at timestamp(6) without time zone NOT NULL,
+    updated_at timestamp(6) without time zone NOT NULL,
+    CONSTRAINT bills_amount_cents_check CHECK ((amount_cents > 0)),
+    CONSTRAINT bills_category_check CHECK ((category = ANY (ARRAY['housing'::text, 'utilities'::text, 'food'::text, 'transport'::text, 'health'::text, 'education'::text, 'subscriptions'::text, 'card'::text, 'debt'::text, 'leisure'::text, 'personal'::text, 'other'::text]))),
+    CONSTRAINT bills_description_present CHECK ((btrim(description) <> ''::text)),
+    CONSTRAINT bills_ends_after_it_starts CHECK (((ends_on IS NULL) OR (ends_on >= first_due_on))),
+    CONSTRAINT bills_recurrence_check CHECK ((recurrence = ANY (ARRAY['once'::text, 'monthly'::text, 'yearly'::text])))
+);
+
+ALTER TABLE ONLY public.bills FORCE ROW LEVEL SECURITY;
+
+
+--
+-- Name: bills_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.bills_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: bills_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.bills_id_seq OWNED BY public.bills.id;
 
 
 --
@@ -577,6 +657,97 @@ CREATE SEQUENCE public.installments_id_seq
 --
 
 ALTER SEQUENCE public.installments_id_seq OWNED BY public.installments.id;
+
+
+--
+-- Name: investment_entries; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.investment_entries (
+    id bigint NOT NULL,
+    wedding_id bigint NOT NULL,
+    investment_id bigint NOT NULL,
+    kind text NOT NULL,
+    amount_cents bigint NOT NULL,
+    occurred_on date NOT NULL,
+    description text,
+    account_entry_id bigint,
+    created_at timestamp(6) without time zone NOT NULL,
+    updated_at timestamp(6) without time zone NOT NULL,
+    CONSTRAINT investment_entries_amount_cents_check CHECK (
+CASE
+    WHEN (kind = 'yield'::text) THEN (amount_cents <> 0)
+    ELSE (amount_cents > 0)
+END),
+    CONSTRAINT investment_entries_kind_check CHECK ((kind = ANY (ARRAY['deposit'::text, 'withdrawal'::text, 'yield'::text]))),
+    CONSTRAINT investment_entries_yield_stays_inside CHECK (((kind <> 'yield'::text) OR (account_entry_id IS NULL)))
+);
+
+ALTER TABLE ONLY public.investment_entries FORCE ROW LEVEL SECURITY;
+
+
+--
+-- Name: investment_entries_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.investment_entries_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: investment_entries_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.investment_entries_id_seq OWNED BY public.investment_entries.id;
+
+
+--
+-- Name: investments; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.investments (
+    id bigint NOT NULL,
+    wedding_id bigint NOT NULL,
+    account_id bigint NOT NULL,
+    name text NOT NULL,
+    kind text DEFAULT 'cdb'::text NOT NULL,
+    yield_kind text DEFAULT 'none'::text NOT NULL,
+    yield_rate_bps integer DEFAULT 0 NOT NULL,
+    monthly_contribution_cents bigint DEFAULT 0 NOT NULL,
+    archived_at timestamp(6) without time zone,
+    created_at timestamp(6) without time zone NOT NULL,
+    updated_at timestamp(6) without time zone NOT NULL,
+    CONSTRAINT investments_kind_check CHECK ((kind = ANY (ARRAY['cdb'::text, 'lci_lca'::text, 'treasury'::text, 'fund'::text, 'savings'::text, 'stocks'::text, 'other'::text]))),
+    CONSTRAINT investments_monthly_contribution_check CHECK ((monthly_contribution_cents >= 0)),
+    CONSTRAINT investments_name_present CHECK ((btrim(name) <> ''::text)),
+    CONSTRAINT investments_yield_kind_check CHECK ((yield_kind = ANY (ARRAY['none'::text, 'cdi_percent'::text, 'fixed_annual'::text]))),
+    CONSTRAINT investments_yield_rate_bps_check CHECK (((yield_rate_bps >= 0) AND (yield_rate_bps <= 100000)))
+);
+
+ALTER TABLE ONLY public.investments FORCE ROW LEVEL SECURITY;
+
+
+--
+-- Name: investments_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.investments_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: investments_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.investments_id_seq OWNED BY public.investments.id;
 
 
 --
@@ -1405,8 +1576,10 @@ CREATE TABLE public.weddings (
     ceremony_at timestamp(6) without time zone,
     created_at timestamp(6) without time zone NOT NULL,
     updated_at timestamp(6) without time zone NOT NULL,
+    monthly_income_cents bigint,
     CONSTRAINT weddings_alert_days_ahead_range CHECK (((alert_days_ahead >= 1) AND (alert_days_ahead <= 60))),
     CONSTRAINT weddings_manual_cdi_range CHECK (((manual_cdi_annual_bps IS NULL) OR ((manual_cdi_annual_bps >= 0) AND (manual_cdi_annual_bps <= 10000)))),
+    CONSTRAINT weddings_monthly_income_check CHECK (((monthly_income_cents IS NULL) OR (monthly_income_cents >= 0))),
     CONSTRAINT weddings_name_present CHECK ((btrim(name) <> ''::text)),
     CONSTRAINT weddings_slug_format CHECK ((slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$'::text))
 );
@@ -1467,6 +1640,20 @@ ALTER TABLE ONLY public.balance_snapshots ALTER COLUMN id SET DEFAULT nextval('p
 
 
 --
+-- Name: bill_occurrences id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.bill_occurrences ALTER COLUMN id SET DEFAULT nextval('public.bill_occurrences_id_seq'::regclass);
+
+
+--
+-- Name: bills id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.bills ALTER COLUMN id SET DEFAULT nextval('public.bills_id_seq'::regclass);
+
+
+--
 -- Name: budget_lines id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -1513,6 +1700,20 @@ ALTER TABLE ONLY public.guests ALTER COLUMN id SET DEFAULT nextval('public.guest
 --
 
 ALTER TABLE ONLY public.installments ALTER COLUMN id SET DEFAULT nextval('public.installments_id_seq'::regclass);
+
+
+--
+-- Name: investment_entries id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.investment_entries ALTER COLUMN id SET DEFAULT nextval('public.investment_entries_id_seq'::regclass);
+
+
+--
+-- Name: investments id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.investments ALTER COLUMN id SET DEFAULT nextval('public.investments_id_seq'::regclass);
 
 
 --
@@ -1725,6 +1926,22 @@ ALTER TABLE ONLY public.balance_snapshots
 
 
 --
+-- Name: bill_occurrences bill_occurrences_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.bill_occurrences
+    ADD CONSTRAINT bill_occurrences_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: bills bills_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.bills
+    ADD CONSTRAINT bills_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: budget_lines budget_lines_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1778,6 +1995,22 @@ ALTER TABLE ONLY public.guests
 
 ALTER TABLE ONLY public.installments
     ADD CONSTRAINT installments_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: investment_entries investment_entries_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.investment_entries
+    ADD CONSTRAINT investment_entries_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: investments investments_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.investments
+    ADD CONSTRAINT investments_pkey PRIMARY KEY (id);
 
 
 --
@@ -2085,6 +2318,48 @@ CREATE UNIQUE INDEX index_balance_snapshots_on_wedding_id_and_id ON public.balan
 
 
 --
+-- Name: index_bill_occurrences_on_bill_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_bill_occurrences_on_bill_id ON public.bill_occurrences USING btree (bill_id);
+
+
+--
+-- Name: index_bill_occurrences_on_bill_id_and_month; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX index_bill_occurrences_on_bill_id_and_month ON public.bill_occurrences USING btree (bill_id, month);
+
+
+--
+-- Name: index_bill_occurrences_on_wedding_id_and_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX index_bill_occurrences_on_wedding_id_and_id ON public.bill_occurrences USING btree (wedding_id, id);
+
+
+--
+-- Name: index_bill_occurrences_on_wedding_id_and_month; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_bill_occurrences_on_wedding_id_and_month ON public.bill_occurrences USING btree (wedding_id, month);
+
+
+--
+-- Name: index_bill_occurrences_one_per_account_entry; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX index_bill_occurrences_one_per_account_entry ON public.bill_occurrences USING btree (account_entry_id) WHERE (account_entry_id IS NOT NULL);
+
+
+--
+-- Name: index_bills_on_wedding_id_and_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX index_bills_on_wedding_id_and_id ON public.bills USING btree (wedding_id, id);
+
+
+--
 -- Name: index_budget_lines_on_category_id; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -2194,6 +2469,48 @@ CREATE INDEX index_installments_on_wedding_id_and_due_on ON public.installments 
 --
 
 CREATE UNIQUE INDEX index_installments_on_wedding_id_and_id ON public.installments USING btree (wedding_id, id);
+
+
+--
+-- Name: index_investment_entries_on_investment_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_investment_entries_on_investment_id ON public.investment_entries USING btree (investment_id);
+
+
+--
+-- Name: index_investment_entries_on_investment_id_and_occurred_on; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_investment_entries_on_investment_id_and_occurred_on ON public.investment_entries USING btree (investment_id, occurred_on);
+
+
+--
+-- Name: index_investment_entries_on_wedding_id_and_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX index_investment_entries_on_wedding_id_and_id ON public.investment_entries USING btree (wedding_id, id);
+
+
+--
+-- Name: index_investment_entries_one_per_account_entry; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX index_investment_entries_one_per_account_entry ON public.investment_entries USING btree (account_entry_id) WHERE (account_entry_id IS NOT NULL);
+
+
+--
+-- Name: index_investments_on_account_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_investments_on_account_id ON public.investments USING btree (account_id);
+
+
+--
+-- Name: index_investments_on_wedding_id_and_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX index_investments_on_wedding_id_and_id ON public.investments USING btree (wedding_id, id);
 
 
 --
@@ -2719,6 +3036,22 @@ ALTER TABLE ONLY public.balance_snapshots
 
 
 --
+-- Name: bill_occurrences fk_bill_occurrences_account_entry_id; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.bill_occurrences
+    ADD CONSTRAINT fk_bill_occurrences_account_entry_id FOREIGN KEY (wedding_id, account_entry_id) REFERENCES public.account_entries(wedding_id, id);
+
+
+--
+-- Name: bill_occurrences fk_bill_occurrences_bill_id; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.bill_occurrences
+    ADD CONSTRAINT fk_bill_occurrences_bill_id FOREIGN KEY (wedding_id, bill_id) REFERENCES public.bills(wedding_id, id) ON DELETE CASCADE;
+
+
+--
 -- Name: budget_lines fk_budget_lines_category_id; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -2748,6 +3081,30 @@ ALTER TABLE ONLY public.contracts
 
 ALTER TABLE ONLY public.installments
     ADD CONSTRAINT fk_installments_contract_id FOREIGN KEY (wedding_id, contract_id) REFERENCES public.contracts(wedding_id, id) ON DELETE CASCADE;
+
+
+--
+-- Name: investment_entries fk_investment_entries_account_entry_id; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.investment_entries
+    ADD CONSTRAINT fk_investment_entries_account_entry_id FOREIGN KEY (wedding_id, account_entry_id) REFERENCES public.account_entries(wedding_id, id);
+
+
+--
+-- Name: investment_entries fk_investment_entries_investment_id; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.investment_entries
+    ADD CONSTRAINT fk_investment_entries_investment_id FOREIGN KEY (wedding_id, investment_id) REFERENCES public.investments(wedding_id, id) ON DELETE CASCADE;
+
+
+--
+-- Name: investments fk_investments_account_id; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.investments
+    ADD CONSTRAINT fk_investments_account_id FOREIGN KEY (wedding_id, account_id) REFERENCES public.accounts(wedding_id, id);
 
 
 --
@@ -2863,6 +3220,14 @@ ALTER TABLE ONLY public.solid_queue_blocked_executions
 
 
 --
+-- Name: bills fk_rails_5fbdd0871c; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.bills
+    ADD CONSTRAINT fk_rails_5fbdd0871c FOREIGN KEY (wedding_id) REFERENCES public.weddings(id);
+
+
+--
 -- Name: account_entries fk_rails_6164f74086; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -2924,6 +3289,14 @@ ALTER TABLE ONLY public.memberships
 
 ALTER TABLE ONLY public.solid_queue_claimed_executions
     ADD CONSTRAINT fk_rails_9cfe4d4944 FOREIGN KEY (job_id) REFERENCES public.solid_queue_jobs(id) ON DELETE CASCADE;
+
+
+--
+-- Name: investment_entries fk_rails_a324776585; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.investment_entries
+    ADD CONSTRAINT fk_rails_a324776585 FOREIGN KEY (wedding_id) REFERENCES public.weddings(id);
 
 
 --
@@ -2999,6 +3372,14 @@ ALTER TABLE ONLY public.audit_events
 
 
 --
+-- Name: bill_occurrences fk_rails_d46ada1d25; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.bill_occurrences
+    ADD CONSTRAINT fk_rails_d46ada1d25 FOREIGN KEY (wedding_id) REFERENCES public.weddings(id);
+
+
+--
 -- Name: statement_imports fk_rails_d506f73121; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -3052,6 +3433,14 @@ ALTER TABLE ONLY public.payments
 
 ALTER TABLE ONLY public.vendors
     ADD CONSTRAINT fk_rails_e831b58e25 FOREIGN KEY (wedding_id) REFERENCES public.weddings(id);
+
+
+--
+-- Name: investments fk_rails_ee9084d6a3; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.investments
+    ADD CONSTRAINT fk_rails_ee9084d6a3 FOREIGN KEY (wedding_id) REFERENCES public.weddings(id);
 
 
 --
@@ -3133,6 +3522,18 @@ ALTER TABLE public.audit_events ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.balance_snapshots ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: bill_occurrences; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.bill_occurrences ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: bills; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.bills ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: budget_lines; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -3167,6 +3568,18 @@ ALTER TABLE public.guests ENABLE ROW LEVEL SECURITY;
 --
 
 ALTER TABLE public.installments ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: investment_entries; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.investment_entries ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: investments; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.investments ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: payment_allocations; Type: ROW SECURITY; Schema: public; Owner: -
@@ -3228,6 +3641,20 @@ CREATE POLICY tenant_isolation ON public.balance_snapshots USING ((wedding_id = 
 
 
 --
+-- Name: bill_occurrences tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.bill_occurrences USING ((wedding_id = public.current_wedding_id())) WITH CHECK ((wedding_id = public.current_wedding_id()));
+
+
+--
+-- Name: bills tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.bills USING ((wedding_id = public.current_wedding_id())) WITH CHECK ((wedding_id = public.current_wedding_id()));
+
+
+--
 -- Name: budget_lines tenant_isolation; Type: POLICY; Schema: public; Owner: -
 --
 
@@ -3267,6 +3694,20 @@ CREATE POLICY tenant_isolation ON public.guests USING ((wedding_id = public.curr
 --
 
 CREATE POLICY tenant_isolation ON public.installments USING ((wedding_id = public.current_wedding_id())) WITH CHECK ((wedding_id = public.current_wedding_id()));
+
+
+--
+-- Name: investment_entries tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.investment_entries USING ((wedding_id = public.current_wedding_id())) WITH CHECK ((wedding_id = public.current_wedding_id()));
+
+
+--
+-- Name: investments tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.investments USING ((wedding_id = public.current_wedding_id())) WITH CHECK ((wedding_id = public.current_wedding_id()));
 
 
 --
@@ -3317,6 +3758,8 @@ ALTER TABLE public.vendors ENABLE ROW LEVEL SECURITY;
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261214101000'),
+('20261214100000'),
 ('20261212107000'),
 ('20261212106000'),
 ('20261212105000'),

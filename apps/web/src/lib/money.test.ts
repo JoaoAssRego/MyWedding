@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { centsToInput, formatCents, parseCents, percentOf } from "./money";
+import { bpsToInput, centsToInput, formatCents, parseBps, parseCents, percentOf } from "./money";
 
 describe("parseCents", () => {
   it("reads the Brazilian format", () => {
@@ -69,5 +69,25 @@ describe("percentOf", () => {
   it("does not divide by zero", () => {
     expect(percentOf(0, 0)).toBe(0);
     expect(percentOf(10, 0)).toBe(100);
+  });
+});
+
+describe("rates in basis points", () => {
+  it("reads a percentage typed by a person", () => {
+    expect(parseBps("110")).toBe(11000);
+    expect(parseBps("12,5")).toBe(1250);
+    expect(parseBps("0")).toBe(0);
+  });
+
+  it("refuses what is not a rate the API takes", () => {
+    expect(parseBps("")).toBeNull();
+    expect(parseBps("-5")).toBeNull();
+    expect(parseBps("1001")).toBeNull();
+  });
+
+  it("writes basis points back the way they were typed", () => {
+    expect(bpsToInput(11000)).toBe("110");
+    expect(bpsToInput(1250)).toBe("12,5");
+    expect(bpsToInput(1205)).toBe("12,05");
   });
 });

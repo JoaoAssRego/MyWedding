@@ -149,7 +149,9 @@ export function QueryState<T>({ query, children }: { query: UseQueryResult<T>; c
 
 export function Table({ className, children }: { className?: string; children: ReactNode }) {
   return (
-    <div className="overflow-x-auto">
+    // "relative": a visually hidden header (sr-only is absolutely positioned) in a
+    // column scrolled out of view would otherwise escape the clip and widen the page.
+    <div className="relative overflow-x-auto">
       <table className={cn("w-full border-collapse text-sm", className)}>{children}</table>
     </div>
   );

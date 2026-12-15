@@ -1,15 +1,22 @@
-import { useMutation, useQuery, useQueryClient, type QueryKey } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryKey } from "@tanstack/react-query";
 import { api, ApiError, errorMessage, type Params } from "./api";
 import { SESSION_KEY } from "./queryClient";
 import type { SessionData } from "./types";
 import { useToast } from "@/components/ui/toast";
 
 /** GET `path` and cache it under `key` + params. */
-export function useApiQuery<T>(key: QueryKey, path: string, params?: Params, options: { enabled?: boolean } = {}) {
-  return useQuery({
+export function useApiQuery<T>(
+  key: QueryKey,
+  path: string,
+  params?: Params,
+  /** `keepPrevious`: while new params load, keep showing what the old ones returned. */
+  options: { enabled?: boolean; keepPrevious?: boolean } = {},
+) {
+  return useQuery<T>({
     queryKey: [...key, params ?? {}],
     queryFn: () => api.get<T>(path, params),
     enabled: options.enabled ?? true,
+    ...(options.keepPrevious ? { placeholderData: keepPreviousData } : {}),
   });
 }
 

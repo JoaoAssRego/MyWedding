@@ -3,34 +3,13 @@ import { Bar, CartesianGrid, ComposedChart, Line, ReferenceLine, ResponsiveConta
 import { formatLongMonth, formatMonth } from "@/lib/dates";
 import { formatCents } from "@/lib/money";
 import type { CashFlowMonth } from "@/lib/types";
+import { compactCents, SeriesKey } from "./chartParts";
 import { Money } from "./domain";
 import { Button } from "./ui/button";
 import { Badge, Table, Td, Th, Tr } from "./ui/layout";
 
 const BALANCE = "var(--color-series-balance)";
 const DUE = "var(--color-series-due)";
-
-/** 1250000 -> "12,5 mil": axis ticks are read at a glance, the exact value is in the tooltip. */
-function compact(cents: number): string {
-  const reais = cents / 100;
-  const abs = Math.abs(reais);
-  if (abs >= 1_000_000) return `${(reais / 1_000_000).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} mi`;
-  if (abs >= 1_000) return `${(reais / 1_000).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} mil`;
-  return reais.toLocaleString("pt-BR", { maximumFractionDigits: 0 });
-}
-
-function Key({ color, line, children }: { color: string; line?: boolean; children: string }) {
-  return (
-    <span className="inline-flex items-center gap-2">
-      <span
-        aria-hidden="true"
-        className={line ? "h-0.5 w-4 rounded-full" : "size-2.5 rounded-[3px]"}
-        style={{ background: color }}
-      />
-      {children}
-    </span>
-  );
-}
 
 function MonthTooltip({ month }: { month: CashFlowMonth }) {
   const rows: [string, number, string?][] = [
@@ -72,10 +51,10 @@ export function CashFlowChart({ months }: { months: CashFlowMonth[] }) {
     <div>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3 text-xs text-ink-soft">
         <div className="flex flex-wrap gap-x-5 gap-y-1">
-          <Key color={BALANCE} line>
+          <SeriesKey color={BALANCE} line>
             Saldo no fim do mês
-          </Key>
-          <Key color={DUE}>Parcelas do mês</Key>
+          </SeriesKey>
+          <SeriesKey color={DUE}>Parcelas do mês</SeriesKey>
         </div>
         <Button variant="ghost" size="sm" aria-expanded={showTable} onClick={() => setShowTable((open) => !open)}>
           {showTable ? "Ocultar tabela" : "Ver tabela"}
@@ -87,7 +66,7 @@ export function CashFlowChart({ months }: { months: CashFlowMonth[] }) {
           <ComposedChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: 0 }} barCategoryGap="30%">
             <CartesianGrid vertical={false} stroke="var(--color-line)" />
             <XAxis dataKey="label" tickLine={false} axisLine={{ stroke: "var(--color-line-strong)" }} tick={{ fontSize: 12, fill: "var(--color-muted)" }} minTickGap={12} />
-            <YAxis width={64} tickLine={false} axisLine={false} tickFormatter={compact} tick={{ fontSize: 12, fill: "var(--color-muted)" }} />
+            <YAxis width={64} tickLine={false} axisLine={false} tickFormatter={compactCents} tick={{ fontSize: 12, fill: "var(--color-muted)" }} />
             {hasNegative && <ReferenceLine y={0} stroke="var(--color-ink-soft)" strokeWidth={1.5} strokeDasharray="6 4" />}
             <Tooltip
               cursor={{ fill: "var(--color-sunken)", opacity: 0.6 }}

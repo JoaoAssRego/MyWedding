@@ -1,6 +1,6 @@
 ---
 tipo: referencia
-atualizado: 2026-12-12
+atualizado: 2026-12-14
 aliases:
   - Sistema implementado
   - Mapa do código
@@ -13,7 +13,10 @@ tags:
 Em 12/12/2026 o Claude implementou o roadmap inteiro do [README](../../README.md#roadmap), a
 pedido do João ([mudança de rota](00-plano-de-estudos.md#mudança-de-rota-12122026)). Esta nota
 é a ponte entre o código e o curso: para cada módulo, **onde está o exemplo** que a aula vai
-ler, estragar e estender. As decisões e os motivos estão nos [ADRs](../adr/), de 0002 a 0008.
+ler, estragar e estender. As decisões e os motivos estão nos [ADRs](../adr/), de 0002 a 0012.
+
+Em 14/12/2026 entraram duas coisas pedidas pelo João: **investimento separado da conta** e o
+**controle mensal** de gastos. Estão na seção [Contas, investimentos e controle mensal](#contas-investimentos-e-controle-mensal).
 
 > [!tip] Como subir
 > `docker compose up -d`, depois `pnpm --dir apps/web dev`. O passo a passo, os comandos de
@@ -92,6 +95,8 @@ Caminhos a partir de `apps/web/src/`.
 | Regra pura, sem banco | `app/domain/cash_flow_projection.rb`, `yield_rate.rb`, `business_calendar.rb` |
 | A projeção montada | `app/queries/reports/cash_flow.rb`, `dashboard.rb` |
 | Gráfico | `apps/web/src/components/CashFlowChart.tsx` |
+| Relatório montado em Ruby, não em SQL | `app/queries/reports/monthly.rb`: junta regra (`Bill`), exceção (`BillOccurrence`) e parcelas do mês |
+| Gráfico de barras empilhadas | `apps/web/src/components/MonthlyOutlookChart.tsx` |
 
 ### Módulo 10 — Testes, CI e deploy
 
@@ -115,6 +120,27 @@ Caminhos a partir de `apps/web/src/`.
 | Log de auditoria | `app/models/concerns/auditable.rb` e o trigger de `audit_events` |
 | Extrato e conciliação | `app/domain/statements/`, `app/services/statements/` |
 | Área pública | `app/controllers/api/v1/public/weddings_controller.rb`, `apps/web/src/pages/public/` |
+
+### Contas, investimentos e controle mensal
+
+Entrou em 14/12/2026 ([ADR 0011](../adr/0011-investments-inside-accounts.md),
+[ADR 0012](../adr/0012-monthly-bills-as-rules.md)). Serve de exemplo para os módulos 6, 8 e 9.
+
+| Conceito | Onde ler |
+|---|---|
+| Conta × investimento: dois saldos que nunca se misturam | `app/models/account.rb`, `app/models/investment.rb`; `invested_cents` no `accounts_controller.rb` |
+| Razão (ledger) no lugar de saldo gravado | `app/models/investment_entry.rb`, `app/queries/reports/investment_balances.rb` |
+| Duas escritas na mesma transação | `app/services/investments/ledger.rb`: o aporte e a retirada na conta nascem e morrem juntos |
+| Registro que só muda por onde nasceu | `standalone_entry` no `account_entries_controller.rb` (`409 managed_entry`) |
+| `before_destroy` que recusa | `refuse_when_it_moved_cash` em `app/models/investment.rb` |
+| Migration que move dados sob RLS | `db/migrate/20261214100000_split_investments_from_accounts.rb` (`each_wedding`) |
+| Regra pura de calendário | `app/domain/bill_schedule.rb`, com `test/domain/bill_schedule_test.rb` |
+| Linha só quando foge da regra | `app/models/bill_occurrence.rb`, `app/services/bills/occurrences.rb` |
+| Recurso endereçado por um valor, não por id | `PUT /bills/:bill_id/occurrences/:month` em `config/routes.rb` e `bill_occurrences_controller.rb` |
+| Projeção sobre "posses" | `CashFlowProjection::Holding` em `app/domain/cash_flow_projection.rb`; montagem em `app/queries/reports/cash_flow.rb` |
+| Tela com muitos diálogos sobre a mesma lista | `apps/web/src/components/InvestmentsSection.tsx` |
+| Estado na URL | `?mes=2027-01` em `apps/web/src/pages/MonthlyPage.tsx` (`useSearchParams`) |
+| Trocar de parâmetro sem piscar a tela | `keepPrevious` em `apps/web/src/lib/hooks.ts` |
 
 ## Erros da implementação
 
@@ -189,3 +215,34 @@ Cada um destes é uma aula pronta.
   o navegador chamava `http://web:5173` e a API respondia `403`: em desenvolvimento ela só
   atende `localhost`, `*.localhost`, `*.test` e IPs. O serviço `web` do Compose ganhou o
   apelido `web.test`.
+- **Migration que só quebra com dado antigo** (14/12/2026). A migration que separa
+  investimento de conta passava no banco vazio e na suíte. Com três contas no formato antigo,
+  caiu: `PG::CheckViolation` em `accounts_kind_check`. O `UPDATE` trocava `investment` por
+  `brokerage` **antes** de o `CHECK` antigo ser removido, e o `CHECK` antigo não conhecia
+  `brokerage`. A ordem certa é tirar a restrição, mexer nos dados, pôr a restrição nova.
+  Migration que move dados se testa contra dados no formato de antes, e na ida e na volta.
+- **A RLS esconde as linhas da própria migration.** Sem casamento na sessão, `SELECT` em
+  `accounts` devolve zero linhas e a migration "passa" sem migrar nada. Ela percorre os
+  casamentos e define `app.current_wedding_id` para cada um.
+- **`SUM` de expressão volta `BigDecimal`.** `sum("CASE ... END")` não é uma coluna inteira
+  para o Rails; o resultado ia para `amount_cents` e a validação recusava ("não é um número
+  inteiro"). Entrou `.to_i` em `Investments::Ledger.balance`. Foi o `db:seed` que mostrou.
+- **`db:create` pula o banco de teste quando há `DATABASE_URL`.** Depois de um `db:drop`, a
+  suíte não achava o banco. O comando é `RAILS_ENV=test bin/rails db:create`. Para só refazer
+  os dados de demonstração, `bin/rails db:seed:replant` resolve sem derrubar nada.
+- **De novo, o teste errado apontou a regra que faltava.** Escrevi um teste esperando `409` ao
+  excluir um investimento que tinha tirado dinheiro da conta. Caiu: o model deixava excluir, e
+  a retirada ficaria órfã na conta. Desta vez o teste estava certo e o código não; entrou o
+  `before_destroy`.
+- **Servidor de desenvolvimento servindo arquivo velho.** No teste de navegador, corrigi a
+  tela e o erro continuou igual. O Vite roda num container com a pasta montada do Windows, e
+  ali a alteração de arquivo não avisa o processo: ele seguia entregando a versão anterior.
+  Quase fui procurar outra causa. `docker compose --profile e2e restart web` antes de rodar de
+  novo.
+- **Elemento invisível alargando a página.** A tela mensal ficava 59px mais larga que o
+  celular. Era o título "Ações" da última coluna, escondido com `sr-only`: ele é
+  `position: absolute` e escapava do `overflow-x-auto` da tabela, que não era o seu bloco de
+  referência. O `Table` de `components/ui/layout.tsx` ganhou `relative`. Valia para toda
+  tabela larga do sistema; só apareceu porque o teste de celular passou a abrir mais uma tela.
+- **`capitalize` do CSS em português.** "Dezembro De 2026": a propriedade põe maiúscula em
+  toda palavra. Trocado por `first-letter:uppercase`.

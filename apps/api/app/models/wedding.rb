@@ -13,6 +13,9 @@ class Wedding < ApplicationRecord
     format: { with: /\A[a-z0-9]+(-[a-z0-9]+)*\z/, message: :invalid_slug }
   validates :alert_days_ahead, numericality: { only_integer: true, in: 1..60 }
   validates :manual_cdi_annual_bps, numericality: { only_integer: true, in: 0..10_000 }, allow_nil: true
+  validates :monthly_income_cents, allow_nil: true, numericality: {
+    only_integer: true, greater_than_or_equal_to: 0, less_than_or_equal_to: HasMoney::MAX_CENTS
+  }
   validates :public_headline, :venue_name, length: { maximum: 200 }
   validates :public_message, :venue_address, length: { maximum: 2000 }
 

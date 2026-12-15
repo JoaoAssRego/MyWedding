@@ -23,6 +23,8 @@ export interface Wedding {
   venue_name: string | null;
   venue_address: string | null;
   ceremony_at: string | null;
+  /** What the couple earns in a month; null until they say. */
+  monthly_income_cents: number | null;
 }
 
 export interface SessionData {
@@ -143,7 +145,7 @@ export interface Payment {
   allocations: Allocation[];
 }
 
-export type AccountKind = "checking" | "savings" | "investment" | "cash";
+export type AccountKind = "checking" | "savings" | "brokerage" | "cash";
 export type YieldKind = "none" | "cdi_percent" | "fixed_annual";
 
 export interface Account {
@@ -151,15 +153,50 @@ export interface Account {
   name: string;
   kind: AccountKind;
   institution: string | null;
+  archived: boolean;
+  /** The cash in the account: last checked balance plus movements since then; counted from zero when there is none. */
+  balance_cents: number | null;
+  /** Date of the checked balance the figure starts from; null means none was informed yet. */
+  snapshot_on: string | null;
+  /** What the account's active investments hold. Never part of balance_cents. */
+  invested_cents: number;
+}
+
+export type InvestmentKind = "cdb" | "lci_lca" | "treasury" | "fund" | "savings" | "stocks" | "other";
+
+/** Money put to work inside an account. */
+export interface Investment {
+  id: number;
+  account_id: number;
+  account_name: string;
+  name: string;
+  kind: InvestmentKind;
   yield_kind: YieldKind;
   /** Basis points: 10000 = 100% of the CDI, or 100% a year for a fixed rate. */
   yield_rate_bps: number;
   monthly_contribution_cents: number;
   archived: boolean;
-  /** Last checked balance plus movements since then; counted from zero when there is none. */
-  balance_cents: number | null;
-  /** Date of the checked balance the figure starts from; null means none was informed yet. */
-  snapshot_on: string | null;
+  /** Deposits minus withdrawals plus yield. */
+  balance_cents: number;
+  /** The part of the balance that is yield (negative when it lost value). */
+  earned_cents: number;
+  /** The last day the value was read at the bank; null when it never was. */
+  valued_on: string | null;
+}
+
+export type InvestmentEntryKind = "deposit" | "withdrawal" | "yield";
+
+export interface InvestmentEntry {
+  id: number;
+  investment_id: number;
+  kind: InvestmentEntryKind;
+  amount_cents: number;
+  /** The effect on the balance: negative for a withdrawal or a loss. */
+  signed_cents: number;
+  occurred_on: string;
+  description: string | null;
+  /** Whether the money came from, or went back to, the account's cash. */
+  through_account: boolean;
 }
 
 export type EntryKind = "deposit" | "withdrawal";
@@ -172,6 +209,8 @@ export interface AccountEntry {
   occurred_on: string;
   description: string | null;
   reconciled: boolean;
+  /** Set when the entry is the cash side of something else, which is where it is changed. */
+  origin: "investment" | "bill" | null;
 }
 
 export interface BalanceSnapshot {
@@ -347,4 +386,90 @@ export interface Dashboard {
     declined: number;
   };
   pending_statement_lines: number;
+  /** The current month at a glance; the monthly page has the rest. */
+  month: MonthlyTotals & { month: string; income_cents: number | null };
+}
+
+export type BillCategory =
+  | "housing"
+  | "utilities"
+  | "food"
+  | "transport"
+  | "health"
+  | "education"
+  | "subscriptions"
+  | "card"
+  | "debt"
+  | "leisure"
+  | "personal"
+  | "other";
+
+export type BillRecurrence = "once" | "monthly" | "yearly";
+
+/** An expense outside the wedding. A rule: the months it falls due are computed by the API. */
+export interface Bill {
+  id: number;
+  description: string;
+  category: BillCategory;
+  /** What one occurrence is expected to cost. */
+  amount_cents: number;
+  recurrence: BillRecurrence;
+  first_due_on: string;
+  ends_on: string | null;
+  notes: string | null;
+}
+
+export type BillStatus = "paid" | "pending" | "overdue" | "skipped";
+
+/** One bill in one month. */
+export interface BillItem {
+  bill_id: number;
+  description: string;
+  category: BillCategory;
+  recurrence: BillRecurrence;
+  month: string;
+  due_on: string;
+  /** The bill's usual amount. */
+  expected_cents: number;
+  /** This month's amount: what was paid, or what is expected. */
+  amount_cents: number;
+  paid_on: string | null;
+  status: BillStatus;
+  account_id: number | null;
+  account_name: string | null;
+}
+
+export interface MonthlyTotals {
+  bills_cents: number;
+  wedding_cents: number;
+  expected_cents: number;
+  paid_cents: number;
+  remaining_cents: number;
+  /** Income minus what is expected to leave; null without an income. */
+  leftover_cents: number | null;
+}
+
+export interface MonthlyOutlookMonth {
+  month: string;
+  bills_cents: number;
+  wedding_cents: number;
+  total_cents: number;
+}
+
+export interface MonthlyReport {
+  month: string;
+  today: string;
+  income_cents: number | null;
+  totals: MonthlyTotals;
+  /** Largest first; "wedding" is the installments of the month. */
+  categories: { category: BillCategory | "wedding"; expected_cents: number; paid_cents: number }[];
+  /** What stayed open in the months before the current one. */
+  overdue: {
+    bills: { month: string; count: number; cents: number }[];
+    installments: { count: number; cents: number };
+  };
+  /** Twelve months from the current one. */
+  outlook: MonthlyOutlookMonth[];
+  bills: BillItem[];
+  installments: Installment[];
 }
