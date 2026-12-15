@@ -1,4 +1,7 @@
 node_modules
+# The Compose `web` service installs with pnpm on a mounted folder, and pnpm
+# then keeps its package store at the root of the mount.
+.pnpm-store
 dist
 build
 coverage
@@ -8,6 +11,3 @@ coverage
 *.log
 # Obsidian: layout da janela muda a cada clique, não é config do vault
 .obsidian/workspace*.json
-
-# pnpm store written by the web container (compose profiles web and e2e)
-.pnpm-store

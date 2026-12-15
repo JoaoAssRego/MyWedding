@@ -88,8 +88,16 @@ export function Badge({ tone = "neutral", className, ...props }: HTMLAttributes<
 }
 
 /** A bar showing how much of a total is done. Decorative: the numbers are always written next to it. */
-export function ProgressBar({ percent, tone = "accent", className }: { percent: number; tone?: "accent" | "positive" | "danger"; className?: string }) {
-  const fill = { accent: "bg-accent", positive: "bg-positive", danger: "bg-danger" }[tone];
+export function ProgressBar({
+  percent,
+  tone = "accent",
+  className,
+}: {
+  percent: number;
+  tone?: "accent" | "positive" | "danger" | "neutral";
+  className?: string;
+}) {
+  const fill = { accent: "bg-accent", positive: "bg-positive", danger: "bg-danger", neutral: "bg-line-strong" }[tone];
   return (
     <div className={cn("h-1.5 overflow-hidden rounded-full bg-sunken", className)} aria-hidden="true">
       <div className={cn("h-full rounded-full transition-[width]", fill)} style={{ width: `${Math.max(0, Math.min(100, percent))}%` }} />

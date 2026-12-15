@@ -145,16 +145,30 @@ Verificado em 13/12/2026, no container:
   Solid Queue no ar; cadastro `201`, gravação `201`, origem estranha `403`, sem cookie `401`;
   a API roda como usuário comum e o papel do banco não é superusuário.
 
+Verificado em 14/12/2026, com o [layout novo do Painel](#pendências-abertas) (branch
+`claude/main-panel-layout-0e92b4`, sem commit):
+
+- `apps/web`: `pnpm typecheck`, `pnpm lint`, `pnpm test` (25 testes) e `pnpm build`, todos
+  passando;
+- `docker compose --profile e2e run --rm e2e`, **com os serviços `web` e `e2e` como escritos**
+  e a imagem oficial do Playwright: 26 verificações, todas passando. As capturas do Painel
+  (vazio, com os dados de demonstração a 1280 px e no celular a 375 px) foram olhadas;
+- a pilha subiu neste worktree com um arquivo extra de Compose que tira as portas do host,
+  porque a pilha de outro worktree já ocupava 9000, 9001 e 8025;
+- duas rodadas do e2e passaram contra **código velho** antes de eu perceber, pelas capturas:
+  o Vite no container não via as edições feitas no Windows. Corrigido com
+  `VITE_WATCH_POLLING` ([erros da implementação](sistema-implementado.md#erros-da-implementação)).
+
+Não foi verificado neste dia: o Painel em monitor largo (acima de 1280 px), o caso "vai
+faltar caixa" na faixa do veredito, e a API (`bin/rails test`, `rubocop`, `brakeman` não
+rodaram, porque nada em `apps/api` mudou).
+
 > [!warning] O que não foi verificado
 > - **`localhost` nesta máquina.** Das ferramentas do Claude, nada responde em `localhost`:
 >   nem a API na porta 3000, nem o Vite na 5173, nem um servidor de teste falando consigo
 >   mesmo. Por isso o navegador rodou dentro do Docker. Não deu para saber se o bloqueio é só
 >   do ambiente do Claude ou da máquina (antivírus, VPN, firewall). **Primeiro teste do João:**
 >   abrir <http://localhost:3000/up> e, com `pnpm --dir apps/web dev`, <http://localhost:5173>.
-> - **Os serviços `web` e `e2e` do `compose.yaml`, como escritos.** A internet estava a
->   ~150 KB/s e a imagem oficial do Playwright (perto de 1 GB) não baixou. O mesmo script rodou
->   num container `node:24-slim` com o Chromium do Playwright 1.66 instalado na hora.
->   `docker compose --profile e2e run --rm e2e` ainda precisa de uma primeira execução.
 > - **Formulários que o teste de navegador só abriu, sem enviar**: orçamento, fornecedores,
 >   contas e movimentações, convidados, configurações, aceitar convite. A API por trás deles
 >   está coberta pelos testes do Rails; o clique na tela, não.
@@ -202,15 +216,38 @@ Do sistema (12/12/2026):
   senha, a API passou a responder (`/up` 200, `/api/v1/session` 401, cron sem segredo 401).
   Falta: o projeto da web e ligar os dois. O Cron da Vercel e o envio de anexos seguem
   sem teste.
+- [ ] **Layout novo do Painel: implementado, sem commit.** Em 14/12/2026 o João achou o
+  Painel feio ("cards grandes jogados na tela"), aprovou o desenho num canvas
+  (<https://claude.ai/artifact/EdXXuErWtzM1qg9UifKEj2>) e pediu a implementação. Está na
+  branch `claude/main-panel-layout-0e92b4`, verificado (ver [Estado](#estado)), **ainda sem
+  commit**. O que mudou e onde:
+  - `pages/DashboardPage.tsx`: faixa do veredito com os cinco números; da largura `xl` para
+    cima, duas colunas que se empilham sozinhas (à esquerda a projeção de caixa e, embaixo,
+    orçado × contratado × pago e o bloco novo "Por categoria"; à direita vencimentos,
+    convidados e extratos). No celular os vencimentos vêm antes do gráfico.
+  - `components/AppShell.tsx`: o `main` é largo (`92.5rem`) só no Painel.
+  - `components/CashFlowChart.tsx`: o mês mais apertado e o saldo final têm o valor escrito
+    no gráfico; todos os meses aparecem no eixo.
+  - `index.css`: `--color-muted` foi de `#8a7f76` (3,9:1 sobre branco) para `#766b62`
+    (5,2:1). **Vale para todas as telas**: se o João não gostar, é uma linha.
+  - Duas diferenças para o canvas, vistas com os dados de verdade: convidados e extratos
+    subiram para baixo dos vencimentos (com 3 parcelas na lista sobrava um buraco no card), e
+    a legenda "mês mais apertado" saiu do gráfico (caía em cima das colunas; o veredito já diz
+    o mês). O canvas não foi atualizado.
+- [ ] O healthcheck do serviço `web` do `compose.yaml` espera 3 minutos; num volume novo o
+  `pnpm install` levou 3min28 e a primeira execução do e2e parou em "web is unhealthy". A
+  segunda passa. Falta um `start_period`.
 - [ ] Depois do primeiro acesso: apagar `DATABASE_ADMIN_URL`, `ALLOW_SIGNUP=false`, conferir
   os grants no SQL Editor, e mais tarde anexos (Supabase Storage), SMTP e backup do banco.
 - [ ] Antes de mandar a página de convidados para a lista: o limite de tentativas fica fraco
   neste arranjo ([ADR 0010](../adr/0010-hosting-on-vercel-and-supabase.md)).
 - [ ] Conferir `localhost` no navegador do João (ver o aviso em [Estado](#estado)).
-- [x] ~~Rodar uma vez `docker compose --profile e2e run --rm e2e`~~: rodou em 14/12/2026 com
-  a imagem oficial. Na primeira subida a frio, uma verificação cai com `502` em
-  `/api/v1/session`: o serviço `web` fica "saudável" antes de a API terminar de subir. Na
-  segunda execução passa. Falta um `healthcheck` na `api` para o `web` esperar por ela.
+- [x] ~~Rodar uma vez `docker compose --profile e2e run --rm e2e`, com internet boa.~~ Feito
+  em 14/12/2026, com a imagem oficial do Playwright: 26 verificações na `main`, e 31 no branch
+  dos investimentos e do controle mensal, todas passando.
+- [ ] Na subida a frio do e2e, uma verificação pode cair com `502` em `/api/v1/session`: o
+  serviço `web` fica "saudável" antes de a API terminar de subir. Na segunda execução passa.
+  Falta um `healthcheck` na `api` para o `web` esperar por ela.
 - [ ] **Controle mensal, o que ficou de fora:** as despesas do mês não entram no resumo por
   e-mail dos vencimentos; a renda é um número só (sem 13º nem mês diferente); não há
   importação de fatura de cartão, a fatura é uma despesa com o valor total.
