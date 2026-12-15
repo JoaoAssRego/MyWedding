@@ -32,7 +32,7 @@ function NewContractDialog({ vendors, categories, vendorId, onClose }: { vendors
         total_cents: total.cents,
         signed_on: signedOn || null,
         notes: notes || null,
-        schedule: schedulePayload(schedule),
+        schedule: schedulePayload(schedule, total.cents),
       }),
     { toastError: false, success: "Contrato criado.", onSuccess: (contract) => navigate(`/contratos/${contract.id}`) },
   );

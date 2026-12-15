@@ -108,6 +108,12 @@ async function newCouple(browser) {
     await dialog.getByLabel("Valor total").fill("9000");
     await dialog.getByLabel("Quantidade").fill("3");
     await dialog.getByText("3 parcelas de").waitFor();
+    // The same three payments, described as a down payment plus two parts.
+    await dialog.getByLabel("Quantidade").fill("2");
+    await dialog.getByLabel("Valor da entrada").fill("3000");
+    await dialog.getByText("Entrada de R$ 3.000,00").waitFor();
+    await dialog.getByText("mais 2 parcelas de R$ 3.000,00").waitFor();
+    await shot(page, "02a-contract-form-down-payment");
     await dialog.getByRole("button", { name: "Criar contrato" }).click();
     await page.getByRole("heading", { name: "Sabores da Serra" }).waitFor();
     const rows = page.locator("tbody tr");

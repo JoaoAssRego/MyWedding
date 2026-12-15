@@ -91,7 +91,7 @@ function RescheduleDialog({ contract, onClose }: { contract: Contract; onClose: 
   const [schedule, setSchedule] = useState(() => initialSchedule(contract.installments[0]?.due_on ?? todayISO(), contract.installments));
 
   const save = useApiMutation(
-    () => api.put<Contract>(`/contracts/${contract.id}/installments`, { total_cents: total.cents, schedule: schedulePayload(schedule) }),
+    () => api.put<Contract>(`/contracts/${contract.id}/installments`, { total_cents: total.cents, schedule: schedulePayload(schedule, total.cents) }),
     { toastError: false, success: "Parcelas refeitas.", onSuccess: onClose },
   );
 
