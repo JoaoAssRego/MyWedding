@@ -1,6 +1,6 @@
 ---
 tipo: progresso
-atualizado: 2026-12-14
+atualizado: 2026-12-15
 modulo_atual: 5
 aula_atual: "5.7"
 aliases:
@@ -22,8 +22,8 @@ antes de uma aula, e é reescrita ao final de cada sessão — o histórico fica
 >
 > **Em 14/12/2026 entraram duas coisas pedidas pelo João:** investimento separado da conta
 > ([ADR 0011](../adr/0011-investments-inside-accounts.md)) e o **controle mensal** de gastos
-> ([ADR 0012](../adr/0012-monthly-bills-as-rules.md)). Estão commitadas num branch já enviado ao
-> GitHub, **ainda fora da `main`** ([Estado](#estado)).
+> ([ADR 0012](../adr/0012-monthly-bills-as-rules.md)). Estão na **`main` desde 15/12/2026**, a pedido
+> dele ([Estado](#estado)).
 >
 > No **aprendizado**, o João segue no **módulo 5 — Rails API e Postgres**: aulas 5.1 a 5.6
 > fechadas (a 5.6 em 06/12), e a [5.7 — teste contra o Postgres](modulo-05/05-7-teste-contra-o-postgres.md)
@@ -37,10 +37,20 @@ antes de uma aula, e é reescrita ao final de cada sessão — o histórico fica
 
 O João pediu duas coisas, e as duas estão prontas no branch
 `claude/investment-account-financial-dashboard-4ad420` (worktree em `.claude/worktrees/`),
-commitadas em `ee99a80` a pedido dele e enviadas ao GitHub, **ainda fora da `main`**. O branch
-já traz a `main` de 14/12 (o Painel em grade), mesclada em `3a90a58`: o resumo do mês virou
-uma faixa no layout novo. Falta abrir o pull request: nesta máquina não há `gh`, e nenhum dos
-navegadores do Claude estava com sessão no GitHub.
+commitadas em `ee99a80` a pedido dele. O branch trouxe a `main` de 14/12 (o Painel em grade),
+mesclada em `3a90a58`: o resumo do mês virou uma faixa no layout novo.
+
+**Na `main` desde 15/12/2026.** O João pediu a mescla ("pode dar merge com a main"). Não houve
+pull request: nesta máquina não há `gh`, e nenhum dos navegadores do Claude estava com sessão
+no GitHub. A `main` do GitHub foi avançada direto até a ponta do branch, que já continha tudo
+o que estava nela.
+
+> [!warning] A mescla publica e migra o banco de produção
+> Todo commit na `main` vira deploy na Vercel, e a API migra o banco ao subir
+> (`config/initializers/prepare_database.rb`). Esta mescla leva duas migrations ao Supabase,
+> e a primeira **mexe em dados**: tira da conta o rendimento e o aporte mensal e os leva para
+> um investimento vazio. Ela foi testada ida e volta só no Postgres local, com o mesmo papel
+> sem superusuário da produção. A volta (`down`) devolve as colunas, mas não os valores.
 
 - **Conta é onde o dinheiro está; investimento é uma posição dentro dela.** A conta tem só o
   saldo em dinheiro. Cada investimento tem nome, tipo, rendimento, aporte mensal e um
@@ -197,8 +207,9 @@ Corrigido em `f438bca`; a execução seguinte passou inteira, API e web.
 ## Próximos passos
 
 0. **Olhar o que entrou em 14/12** (contas com investimento, controle mensal), confirmar as
-   [quatro decisões](#sessão-de-14122026-investimentos-e-controle-mensal), abrir o pull
-   request do branch para a `main` e mesclar.
+   [quatro decisões](#sessão-de-14122026-investimentos-e-controle-mensal) e **abrir as
+   contas em produção** para conferir que rendimento e aporte mensal foram para o
+   investimento certo depois da migration.
    Para ver: `docker compose up -d`, `docker compose run --rm api bin/rails db:seed`, e
    `pnpm --dir apps/web dev`; ou as capturas em `apps/web/e2e/output`.
 1. **Colocar no ar: Vercel + Supabase, sem custo** (decisão do João em 13/12/2026, depois de
