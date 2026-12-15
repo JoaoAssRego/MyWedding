@@ -52,6 +52,19 @@ o que estava nela.
 > um investimento vazio. Ela foi testada ida e volta só no Postgres local, com o mesmo papel
 > sem superusuário da produção. A volta (`down`) devolve as colunas, mas não os valores.
 
+O que deu para conferir de fora, no commit `a39e876`:
+
+- a CI do GitHub passou nos dois jobs (API e web);
+- os dois projetos da Vercel (`my-wedding`, a API, e `mywedding`, a web) marcaram o deploy
+  como concluído;
+- a API subiu depois do deploy, o que só acontece se as migrations rodaram: `/up` 200,
+  `/api/v1/session` sem cookie 401;
+- o código novo está servindo: `/api/v1/investments`, `/api/v1/bills` e
+  `/api/v1/reports/monthly` respondem 401 sem cookie, e uma rota inexistente responde 404.
+
+**Não foi conferido:** os dados de produção depois da migration (ninguém entrou no sistema)
+e as telas novas no endereço público da web.
+
 - **Conta é onde o dinheiro está; investimento é uma posição dentro dela.** A conta tem só o
   saldo em dinheiro. Cada investimento tem nome, tipo, rendimento, aporte mensal e um
   histórico próprio (aporte, resgate, rendimento); o valor dele é a soma do histórico.
