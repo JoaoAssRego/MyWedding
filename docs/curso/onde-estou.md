@@ -22,7 +22,7 @@ antes de uma aula, e é reescrita ao final de cada sessão — o histórico fica
 >
 > **Em 14/12/2026 entraram duas coisas pedidas pelo João:** investimento separado da conta
 > ([ADR 0011](../adr/0011-investments-inside-accounts.md)) e o **controle mensal** de gastos
-> ([ADR 0012](../adr/0012-monthly-bills-as-rules.md)). Estão num branch, **sem commit**
+> ([ADR 0012](../adr/0012-monthly-bills-as-rules.md)). Estão commitadas num branch, **ainda sem push**
 > ([Estado](#estado)).
 >
 > No **aprendizado**, o João segue no **módulo 5 — Rails API e Postgres**: aulas 5.1 a 5.6
@@ -37,7 +37,7 @@ antes de uma aula, e é reescrita ao final de cada sessão — o histórico fica
 
 O João pediu duas coisas, e as duas estão prontas no branch
 `claude/investment-account-financial-dashboard-4ad420` (worktree em `.claude/worktrees/`),
-**sem commit e sem push**: falta ele olhar e mandar commitar.
+commitadas em `ee99a80` a pedido dele, **sem push e fora da `main`**.
 
 - **Conta é onde o dinheiro está; investimento é uma posição dentro dela.** A conta tem só o
   saldo em dinheiro. Cada investimento tem nome, tipo, rendimento, aporte mensal e um
@@ -168,7 +168,8 @@ Corrigido em `f438bca`; a execução seguinte passou inteira, API e web.
 ## Próximos passos
 
 0. **Olhar o que entrou em 14/12** (contas com investimento, controle mensal), confirmar as
-   [quatro decisões](#sessão-de-14122026-investimentos-e-controle-mensal) e mandar commitar.
+   [quatro decisões](#sessão-de-14122026-investimentos-e-controle-mensal) e decidir quando o
+   branch vai para o GitHub e para a `main` (o commit `ee99a80` está só local).
    Para ver: `docker compose up -d`, `docker compose run --rm api bin/rails db:seed`, e
    `pnpm --dir apps/web dev`; ou as capturas em `apps/web/e2e/output`.
 1. **Colocar no ar: Vercel + Supabase, sem custo** (decisão do João em 13/12/2026, depois de
