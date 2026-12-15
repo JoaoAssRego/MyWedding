@@ -83,6 +83,9 @@ services:
     environment:
       API_URL: http://api:3000
       CI: "true"
+      # File events do not cross the bind mount from a Windows or macOS host:
+      # without polling, Vite serves what it compiled before the last edit.
+      VITE_WATCH_POLLING: "true"
       # Vite refuses requests for host names it was not told about.
       __VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS: web.test
     # The browser reaches it as web.test: in development Rails only answers to

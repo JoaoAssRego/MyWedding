@@ -19,6 +19,12 @@ export default defineConfig({
     port: 5173,
     strictPort: true,
     proxy: { "/api": { target: apiTarget, changeOrigin: false } },
+    // Inside the Compose `web` service the source is a folder mounted from the
+    // host. On Windows and macOS an edit made on the host raises no file event
+    // in the container, and Vite would keep serving the module it compiled
+    // before: the browser check then passes against old code. Polling costs
+    // CPU, so it is on only where it is needed.
+    watch: process.env.VITE_WATCH_POLLING ? { usePolling: true, interval: 500 } : undefined,
   },
   test: {
     environment: "node",
