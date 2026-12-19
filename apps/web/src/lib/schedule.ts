@@ -38,3 +38,22 @@ export function evenSchedule(totalCents: number, count: number, firstDueOn: stri
     due_on: addMonths(firstDueOn, index * intervalMonths),
   }));
 }
+
+/**
+ * A down payment on its own date, then the rest of the total in equal parts.
+ * The API has no notion of a down payment: these entries are sent as an
+ * explicit list, and the down payment becomes installment 1.
+ */
+export function scheduleWithDownPayment(
+  totalCents: number,
+  downPayment: { cents: number; dueOn: string },
+  count: number,
+  firstDueOn: string,
+  intervalMonths: number,
+): ScheduleEntry[] {
+  const rest = evenSchedule(totalCents - downPayment.cents, count, firstDueOn, intervalMonths);
+  return [
+    { number: 1, amount_cents: downPayment.cents, due_on: downPayment.dueOn },
+    ...rest.map((entry) => ({ ...entry, number: entry.number + 1 })),
+  ];
+}

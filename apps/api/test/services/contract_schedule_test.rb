@@ -32,6 +32,18 @@ class ContractScheduleTest < ActiveSupport::TestCase
     end
   end
 
+  # The form sends a down payment first, and it may fall on the same day as
+  # the first installment: it has to stay installment 1.
+  test "installments due on the same day keep the order they were sent in" do
+    amounts = [ 5_000_00 ] + Array.new(29) { |index| 100_00 + index }
+    schedule = { installments: amounts.map { |cents| { amount_cents: cents, due_on: "2027-01-10" } } }
+
+    entries = Contracts::Schedule.entries_for(total_cents: amounts.sum, schedule: schedule)
+
+    assert_equal amounts, entries.map(&:amount_cents)
+    assert_equal (1..30).to_a, entries.map(&:number)
+  end
+
   test "an explicit schedule that does not add up is refused and nothing is saved" do
     in_wedding(@wedding) do
       vendor = create_vendor

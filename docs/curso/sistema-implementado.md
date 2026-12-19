@@ -85,6 +85,7 @@ Caminhos a partir de `apps/web/src/`.
 | Roteamento e rota protegida | `App.tsx` (`RequireSession`, `GuestOnly`, páginas carregadas sob demanda) |
 | Formulário com dinheiro | `components/ui/form.tsx` (`MoneyInput`) e `lib/money.ts`, com teste em `lib/money.test.ts` |
 | A mesma regra em duas linguagens | `lib/schedule.ts` espelha `Money#split` e `Date#>>` do Ruby |
+| Funcionalidade nova sem mudar o banco | A entrada do contrato (`scheduleWithDownPayment` em `lib/schedule.ts`, campos em `components/ScheduleEditor.tsx`): a web monta a lista de parcelas e manda pelo caminho que a API já tinha (`installments`); a API continua conferindo a soma |
 | Formulário difícil | `pages/PaymentsPage.tsx`: um pagamento alocado em várias parcelas |
 | Data sem fuso | `lib/dates.ts`: por que nunca `new Date("2027-01-10")` |
 
@@ -195,6 +196,15 @@ Cada um destes é uma aula pronta.
   no painel do celular: o componente `Stat` cortava o valor com reticências. Dinheiro cortado
   é dado errado na tela. O `Stat` agora ajusta o tamanho da letra à coluna
   (`components/ui/layout.tsx`), e o teste confere que nenhum valor fica cortado.
+- **Banco de teste que não existe num worktree novo.** Em 15/12/2026 o `bin/rails test`
+  parou em `database "my_wedding_test" does not exist`: cada worktree tem o seu volume do
+  Postgres, e o `db:prepare` da subida só cria o banco de desenvolvimento. Resolvido com
+  `docker compose run --rm -e RAILS_ENV=test api bin/rails db:prepare`. Esse comando também
+  roda o seed no banco de teste; os 275 testes passam assim mesmo, e o `db:test:prepare`,
+  que limparia, falhou no `db:test:purge`. Fica como está.
+- **Teste de navegador logo depois de reiniciar a API.** Rodado no mesmo comando que
+  recriou o container da API, o e2e falhou no cadastro com `Unexpected end of JSON input`: o
+  Puma ainda não respondia. O serviço `e2e` espera o `web` ficar saudável, não a API.
 - **Teste verde, código velho.** Em 14/12/2026, no layout novo do Painel, duas rodadas do
   teste de navegador passaram e as capturas mostravam a versão anterior da tela. O serviço
   `web` lê o código por uma pasta montada do Windows, e uma edição feita no Windows não gera
