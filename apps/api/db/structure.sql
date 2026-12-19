@@ -801,7 +801,10 @@ CREATE TABLE public.memberships (
     notify_due_digest boolean DEFAULT true NOT NULL,
     created_at timestamp(6) without time zone NOT NULL,
     updated_at timestamp(6) without time zone NOT NULL,
-    CONSTRAINT memberships_role_check CHECK ((role = ANY (ARRAY['owner'::text, 'member'::text])))
+    monthly_salary_cents bigint,
+    CONSTRAINT memberships_monthly_salary_check CHECK (((monthly_salary_cents IS NULL) OR (monthly_salary_cents >= 0))),
+    CONSTRAINT memberships_role_check CHECK ((role = ANY (ARRAY['owner'::text, 'member'::text]))),
+    CONSTRAINT memberships_salary_only_for_owners CHECK (((role = 'owner'::text) OR (monthly_salary_cents IS NULL)))
 );
 
 
@@ -1576,11 +1579,11 @@ CREATE TABLE public.weddings (
     ceremony_at timestamp(6) without time zone,
     created_at timestamp(6) without time zone NOT NULL,
     updated_at timestamp(6) without time zone NOT NULL,
-    monthly_income_cents bigint,
+    other_income_cents bigint,
     CONSTRAINT weddings_alert_days_ahead_range CHECK (((alert_days_ahead >= 1) AND (alert_days_ahead <= 60))),
     CONSTRAINT weddings_manual_cdi_range CHECK (((manual_cdi_annual_bps IS NULL) OR ((manual_cdi_annual_bps >= 0) AND (manual_cdi_annual_bps <= 10000)))),
-    CONSTRAINT weddings_monthly_income_check CHECK (((monthly_income_cents IS NULL) OR (monthly_income_cents >= 0))),
     CONSTRAINT weddings_name_present CHECK ((btrim(name) <> ''::text)),
+    CONSTRAINT weddings_other_income_check CHECK (((other_income_cents IS NULL) OR (other_income_cents >= 0))),
     CONSTRAINT weddings_slug_format CHECK ((slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$'::text))
 );
 
@@ -3758,6 +3761,7 @@ ALTER TABLE public.vendors ENABLE ROW LEVEL SECURITY;
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261218100000'),
 ('20261214101000'),
 ('20261214100000'),
 ('20261212107000'),

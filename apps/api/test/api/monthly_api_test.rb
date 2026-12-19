@@ -43,7 +43,7 @@ class MonthlyApiTest < ActionDispatch::IntegrationTest
     create_bill_via_api
     create_bill_via_api(description: "IPVA", category: "transport", amount_cents: 900_00, recurrence: "once",
       first_due_on: "2027-02-10")
-    api_patch "/wedding", monthly_income_cents: 8_000_00
+    api_patch "/members/#{@wedding.memberships.find_by!(user: @owner).id}", monthly_salary_cents: 8_000_00
 
     api_get "/reports/monthly"
 
@@ -128,12 +128,29 @@ class MonthlyApiTest < ActionDispatch::IntegrationTest
     )
   end
 
-  test "only who administers the wedding sets the monthly income" do
+  test "the income of the month is the salary of each one in the couple plus the other income" do
+    partner = create_user(name: "Bruno Lima")
+    partner_membership = @wedding.memberships.create!(user: partner, role: "owner")
+    @wedding.memberships.create!(user: create_user(name: "Tia Helena"), role: "member")
+    api_patch "/members/#{@wedding.memberships.find_by!(user: @owner).id}", monthly_salary_cents: 5_000_00
+    assert_response :ok
+    api_patch "/wedding", other_income_cents: 700_00
+    assert_response :ok
+    assert_equal 5_700_00, data["monthly_income_cents"]
+
+    sign_in partner
+    api_patch "/members/#{partner_membership.id}", monthly_salary_cents: 4_000_00
+    api_get "/reports/monthly"
+
+    assert_equal 9_700_00, data["income_cents"]
+  end
+
+  test "only who administers the wedding sets the other income" do
     member = create_user
     @wedding.memberships.create!(user: member, role: "member")
     sign_in member
 
-    api_patch "/wedding", monthly_income_cents: 1
+    api_patch "/wedding", other_income_cents: 1
     assert_response :forbidden
   end
 end

@@ -16,7 +16,7 @@ module Serialize
       manual_cdi_annual_bps: wedding.manual_cdi_annual_bps, public_enabled: wedding.public_enabled,
       public_headline: wedding.public_headline, public_message: wedding.public_message,
       venue_name: wedding.venue_name, venue_address: wedding.venue_address, ceremony_at: wedding.ceremony_at,
-      monthly_income_cents: wedding.monthly_income_cents
+      other_income_cents: wedding.other_income_cents, monthly_income_cents: wedding.monthly_income_cents
     }
   end
 
@@ -28,11 +28,16 @@ module Serialize
     }
   end
 
-  def membership(membership)
-    {
+  # The salaries are seen only by who administers the wedding (the couple);
+  # someone invited to help sees the total income on the monthly control and
+  # nothing person by person (docs/adr/0013).
+  def membership(membership, viewer:)
+    payload = {
       id: membership.id, role: membership.role, notify_due_digest: membership.notify_due_digest,
       user: user(membership.user)
     }
+    payload[:monthly_salary_cents] = membership.monthly_salary_cents if viewer&.owner?
+    payload
   end
 
   def invitation(invitation)

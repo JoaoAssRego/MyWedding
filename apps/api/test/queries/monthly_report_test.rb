@@ -6,7 +6,7 @@ class MonthlyReportTest < ActiveSupport::TestCase
 
   setup do
     travel_to Time.zone.local(2027, 1, 15, 12)
-    @wedding, = create_wedding(wedding_date: Date.new(2027, 6, 20), monthly_income_cents: 10_000_00)
+    @wedding, = create_wedding(wedding_date: Date.new(2027, 6, 20), other_income_cents: 10_000_00)
   end
 
   def report(month = JANUARY)
@@ -120,7 +120,7 @@ class MonthlyReportTest < ActiveSupport::TestCase
   end
 
   test "without an income there is no leftover to speak of" do
-    @wedding.update!(monthly_income_cents: nil)
+    @wedding.update!(other_income_cents: nil)
 
     in_wedding(@wedding) { assert_nil report[:totals][:leftover_cents] }
   end

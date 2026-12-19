@@ -125,6 +125,58 @@ class MembersAndInvitationsTest < ActionDispatch::IntegrationTest
     assert_equal false, data["notify_due_digest"]
   end
 
+  test "each one in the couple records their own salary, never the other's" do
+    partner = @wedding.memberships.create!(user: create_user(name: "Bruno Lima"), role: "owner")
+    own_id = @wedding.memberships.find_by!(user: @owner).id
+
+    api_patch "/members/#{own_id}", monthly_salary_cents: 6_500_00
+    assert_response :ok
+    assert_equal 6_500_00, data["monthly_salary_cents"]
+
+    api_patch "/members/#{partner.id}", monthly_salary_cents: 1
+    assert_response :forbidden
+    assert_nil partner.reload.monthly_salary_cents
+  end
+
+  test "someone invited to help has no salary to record" do
+    member = create_user
+    membership = @wedding.memberships.create!(user: member, role: "member")
+    sign_in member
+
+    api_patch "/members/#{membership.id}", monthly_salary_cents: 1_000_00
+    assert_response :forbidden
+  end
+
+  test "a negative salary is a 422 on the field" do
+    api_patch "/members/#{@wedding.memberships.find_by!(user: @owner).id}", monthly_salary_cents: -1
+
+    assert_response :unprocessable_content
+    assert_equal %w[monthly_salary_cents], error["fields"].keys
+  end
+
+  test "the couple sees each salary; someone invited to help sees none" do
+    @wedding.memberships.find_by!(user: @owner).update!(monthly_salary_cents: 6_500_00)
+    member = create_user
+    @wedding.memberships.create!(user: member, role: "member")
+
+    api_get "/members"
+    assert_equal [ 6_500_00, nil ], data.map { |person| person["monthly_salary_cents"] }
+
+    sign_in member
+    api_get "/members"
+    assert(data.none? { |person| person.key?("monthly_salary_cents") })
+  end
+
+  test "who stops administering the wedding takes their salary out of the income" do
+    partner = @wedding.memberships.create!(user: create_user, role: "owner", monthly_salary_cents: 4_000_00)
+
+    api_patch "/members/#{partner.id}", role: "member"
+
+    assert_response :ok
+    assert_nil partner.reload.monthly_salary_cents
+    assert_nil @wedding.reload.monthly_income_cents
+  end
+
   test "a user with two weddings switches between them" do
     api_post "/weddings", name: "Casamento da prima"
     assert_response :created

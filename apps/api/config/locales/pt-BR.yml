@@ -11,6 +11,7 @@ pt-BR:
       single_owner: "O anexo precisa pertencer a um contrato ou a um pagamento"
       exceeds_party: "não pode passar do tamanho do convite"
       before_start: "não pode ser antes do primeiro vencimento"
+      salary_only_for_owners: "só pode ser informado por quem administra o casamento"
       moved_cash: "Este investimento tem aportes ou resgates que passaram pela conta. Desfaçam essas movimentações antes de excluir, ou arquivem o investimento"
   activerecord:
     models:
@@ -28,6 +29,7 @@ pt-BR:
       investment: "Investimento"
       investment_entry: "Movimentação do investimento"
       invitation: "Convite"
+      membership: "Pessoa do casamento"
       payment: "Pagamento"
       statement_import: "Extrato"
       user: "Usuário"
@@ -60,7 +62,11 @@ pt-BR:
         public_message: "Mensagem da página"
         venue_name: "Local"
         venue_address: "Endereço do local"
-        monthly_income_cents: "Renda mensal"
+        other_income_cents: "Outras rendas"
+      membership:
+        <<: *defaults
+        role: "Papel"
+        monthly_salary_cents: "Salário mensal"
       invitation:
         <<: *defaults
         role: "Papel"

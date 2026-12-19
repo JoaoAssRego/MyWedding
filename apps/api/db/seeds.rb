@@ -23,8 +23,9 @@ wedding = Wedding.create!(
   venue_name: "Casarão do Paraíso", venue_address: "Estrada das Flores, 1200 — Campinas, SP",
   ceremony_at: (today >> 10).in_time_zone.change(hour: 16)
 )
-wedding.memberships.create!(user: user, role: "owner")
-wedding.memberships.create!(user: partner, role: "member")
+# The couple administers the wedding together, and each brings a salary.
+wedding.memberships.create!(user: user, role: "owner", monthly_salary_cents: 8_200_00)
+wedding.memberships.create!(user: partner, role: "owner", monthly_salary_cents: 6_900_00)
 
 Current.user = user
 Tenant.with(wedding) do
@@ -119,7 +120,8 @@ Tenant.with(wedding) do
   )
 
   # The month outside the wedding: what the couple pays to live.
-  wedding.update!(monthly_income_cents: 15_800_00)
+  # Besides the two salaries: a room rented out.
+  wedding.update!(other_income_cents: 700_00)
   due_day = ->(day) { Date.new(today.year, today.month, day) << 3 }
   rent = Bill.create!(description: "Aluguel", category: "housing", amount_cents: 2_400_00, first_due_on: due_day.(5))
   Bill.create!(description: "Condomínio", category: "housing", amount_cents: 620_00, first_due_on: due_day.(10))

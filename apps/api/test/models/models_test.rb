@@ -15,6 +15,25 @@ class ModelsTest < ActiveSupport::TestCase
     assert_equal "ana-bruno-2", other.slug
   end
 
+  test "the income of the month adds the couple's salaries to the other income" do
+    assert_nil @wedding.monthly_income_cents
+
+    @wedding.memberships.find_by!(user: @owner).update!(monthly_salary_cents: 0)
+    assert_equal 0, @wedding.monthly_income_cents
+
+    @wedding.memberships.create!(user: create_user, role: "owner", monthly_salary_cents: 4_000_00)
+    @wedding.memberships.create!(user: create_user, role: "member")
+    @wedding.update!(other_income_cents: 500_00)
+    assert_equal 4_500_00, @wedding.monthly_income_cents
+  end
+
+  test "someone invited to help cannot be given a salary" do
+    membership = @wedding.memberships.build(user: create_user, role: "member", monthly_salary_cents: 1_000_00)
+
+    assert_not membership.valid?
+    assert_equal [ "só pode ser informado por quem administra o casamento" ], membership.errors[:monthly_salary_cents]
+  end
+
   test "a user e-mail is normalized and unique" do
     create_user(email: "  Ana@Example.COM ")
     duplicate = User.new(name: "Outra", email: "ana@example.com", password: "senha-de-teste")

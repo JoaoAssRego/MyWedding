@@ -232,6 +232,20 @@ class DatabaseConstraintsTest < ActiveSupport::TestCase
     assert_violates("users_email_lowercase") { User.where(id: user.id).update_all("email = upper(email)") }
   end
 
+  test "a salary cannot be negative" do
+    membership = @wedding.memberships.first
+    assert_violates("memberships_monthly_salary_check") { membership.update_column(:monthly_salary_cents, -1) }
+  end
+
+  test "only who administers the wedding has a salary in it" do
+    membership = @wedding.memberships.create!(user: create_user, role: "member")
+    assert_violates("memberships_salary_only_for_owners") { membership.update_column(:monthly_salary_cents, 1) }
+  end
+
+  test "the other income cannot be negative" do
+    assert_violates("weddings_other_income_check") { @wedding.update_column(:other_income_cents, -1) }
+  end
+
   test "a wedding slug accepts only lower case letters, digits and hyphens" do
     assert_violates("weddings_slug_format") { @wedding.update_column(:slug, "Ana & Bruno") }
   end
