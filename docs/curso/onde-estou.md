@@ -27,8 +27,8 @@ antes de uma aula, e é reescrita ao final de cada sessão — o histórico fica
 >
 > **Em 18/12/2026 o João pediu o salário de cada noivo** no controle mensal: a renda do mês
 > passou a ser o salário de cada um de quem administra mais as "outras rendas"
-> ([ADR 0013](../adr/0013-income-from-member-salaries.md)). Está no branch
-> `claude/couple-salaries`, **ainda fora da `main`** ([Estado](#sessão-de-18122026-salário-de-cada-noivo)).
+> ([ADR 0013](../adr/0013-income-from-member-salaries.md)). Foi do branch
+> `claude/couple-salaries` para a **`main` em 18/12/2026**, a pedido dele ([Estado](#sessão-de-18122026-salário-de-cada-noivo)).
 >
 > No **aprendizado**, o João segue no **módulo 5 — Rails API e Postgres**: aulas 5.1 a 5.6
 > fechadas (a 5.6 em 06/12), e a [5.7 — teste contra o Postgres](modulo-05/05-7-teste-contra-o-postgres.md)
@@ -81,7 +81,17 @@ ver [pendências](#pendências-abertas)) e no `apps/web`:
   idêntico depois de migrar de novo;
 - `db:seed`: renda de demonstração R$ 15.800 (8.200 + 6.900 + 700), igual à de antes;
 - `pnpm typecheck`, `pnpm lint`, `pnpm test` (30 testes) e `pnpm build`, todos passando;
-- E2E_RESULT
+- **no navegador:** `docker compose --profile e2e run --rm e2e`, com `E2E_DEMO_EMAIL` e
+  `E2E_DEMO_PASSWORD` do seed → 31 verificações, todas passando, incluindo a nova: o casal
+  novo informa salário e outras rendas pelo diálogo e a renda do mês vira a soma. As capturas
+  de `/mensal` (1280 px e celular) e `/configuracoes` foram olhadas. As duas primeiras
+  rodadas pararam em "web is unhealthy": volume novo e internet lenta (46 KiB/s), o
+  `pnpm install` passou dos 3 minutos do healthcheck — a pendência do `start_period`;
+- **prova de estragar:** sem o `own &&` no `members_controller.rb`, cai exatamente o teste
+  "each one in the couple records their own salary, never the other's".
+
+**Na `main` desde 18/12/2026**, a pedido do João ("pode commitar e dar merge com a main"),
+por avanço direto, como em 15/12.
 
 ### Sessão de 14/12/2026: investimentos e controle mensal
 
@@ -269,10 +279,10 @@ Corrigido em `f438bca`; a execução seguinte passou inteira, API e web.
 
 ## Próximos passos
 
-0. **Salário de cada noivo** (18/12): olhar no branch `claude/couple-salaries`, confirmar as
-   [quatro decisões minhas](#sessão-de-18122026-salário-de-cada-noivo) e dizer se vai para a
-   `main`. Depois de publicado, o João e a Yanis informam cada um o seu em Controle mensal →
-   Renda do mês → Alterar.
+0. **Salário de cada noivo** (18/12, na `main`): o João e a Yanis informam cada um o seu em
+   Controle mensal → Renda do mês → Alterar, e confirmam as
+   [quatro decisões minhas](#sessão-de-18122026-salário-de-cada-noivo). Conferir em produção
+   que a renda antiga apareceu como "outras rendas".
 1. **Olhar o que entrou em 14/12** (contas com investimento, controle mensal), confirmar as
    [quatro decisões](#sessão-de-14122026-investimentos-e-controle-mensal) e **abrir as
    contas em produção** para conferir que rendimento e aporte mensal foram para o
