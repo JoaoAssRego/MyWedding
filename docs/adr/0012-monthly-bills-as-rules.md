@@ -26,6 +26,8 @@ month, from bills and contracts, as a financial dashboard.
   reconciliation see it. Undoing the payment removes the withdrawal.
 - **Income is one number**, `weddings.monthly_income_cents`, edited by the owner. It is what
   the month is compared against; `null` means the page shows spending without a leftover.
+  *Superseded on 2026-12-18 by [ADR 0013](0013-income-from-member-salaries.md): the income is
+  now each owner's salary plus the other income.*
 - **The monthly report** (`Reports::Monthly`, `GET /reports/monthly?month=YYYY-MM`) joins the
   bills of the month with the wedding installments that fall due in it: totals (expected,
   paid, remaining, leftover), a breakdown by category with the wedding as one line, what stayed

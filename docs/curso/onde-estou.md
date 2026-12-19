@@ -1,6 +1,6 @@
 ---
 tipo: progresso
-atualizado: 2026-12-15
+atualizado: 2026-12-18
 modulo_atual: 5
 aula_atual: "5.7"
 aliases:
@@ -25,6 +25,11 @@ antes de uma aula, e é reescrita ao final de cada sessão — o histórico fica
 > ([ADR 0012](../adr/0012-monthly-bills-as-rules.md)). Estão na **`main` desde 15/12/2026**, a pedido
 > dele ([Estado](#estado)).
 >
+> **Em 18/12/2026 o João pediu o salário de cada noivo** no controle mensal: a renda do mês
+> passou a ser o salário de cada um de quem administra mais as "outras rendas"
+> ([ADR 0013](../adr/0013-income-from-member-salaries.md)). Está no branch
+> `claude/couple-salaries`, **ainda fora da `main`** ([Estado](#sessão-de-18122026-salário-de-cada-noivo)).
+>
 > No **aprendizado**, o João segue no **módulo 5 — Rails API e Postgres**: aulas 5.1 a 5.6
 > fechadas (a 5.6 em 06/12), e a [5.7 — teste contra o Postgres](modulo-05/05-7-teste-contra-o-postgres.md)
 > em andamento, [reapontada](modulo-05/05-7-teste-contra-o-postgres.md#reapontada-em-12122026)
@@ -32,6 +37,51 @@ antes de uma aula, e é reescrita ao final de cada sessão — o histórico fica
 > [revisão oral](modulo-05/README.md#revisão-oral-de-fechamento) do módulo.
 
 ## Estado
+
+### Sessão de 18/12/2026: salário de cada noivo
+
+O João e a Yanis administram o casamento (papel `owner`, "Administra") e cada um quer registrar
+o próprio salário. Antes de escrever, o João escolheu (todas as opções recomendadas):
+
+- **renda do mês = salários de quem administra + outras rendas**; o número único de antes
+  virou "outras rendas", com o valor preservado;
+- **só quem administra** tem salário, e **cada um altera só o seu**;
+- **os noivos veem os dois salários**; um membro convidado vê só a renda total;
+- **só o valor atual**, sem histórico.
+
+Decisões que eu tomei sem perguntar, para o João confirmar ou mudar:
+
+- o salário é o **líquido** (o formulário diz "já sem os descontos");
+- quem deixa de administrar tem o salário **apagado** na troca de papel;
+- sem nenhum salário e sem outras rendas, a renda continua vazia (o controle não calcula sobra);
+- o salário só se altera no **Controle mensal** ("Renda do mês" → "Alterar"); em Configurações
+  → Pessoas ele aparece, só para leitura, com um link para lá.
+
+O que mudou e onde ([mapa](sistema-implementado.md#contas-investimentos-e-controle-mensal)):
+`memberships.monthly_salary_cents` com dois `CHECK`; `weddings.monthly_income_cents` renomeada
+para `other_income_cents`; `Wedding#monthly_income_cents` virou método (soma); `PATCH /members/:id`
+aceita o salário da própria associação; `Serialize.membership(viewer:)` esconde salários de
+membro; na web, o diálogo "Renda do mês" tem "Seu salário", o salário do outro (só leitura) e
+"Outras rendas", e o card mostra a composição ("Ana R$ 8.200,00 · Bruno R$ 6.900,00 · outras
+R$ 700,00"). Os dados de demonstração agora têm o Bruno como `owner`, com salário.
+
+> [!warning] Levar para a `main` renomeia uma coluna em produção
+> A migration renomeia a coluna da renda no Supabase. O valor fica (vira "outras rendas"), mas
+> entre o deploy da API e o da web o formulário antigo manda um campo que a API ignora. A volta
+> (`down`) devolve a coluna com o valor, e perde os salários.
+
+Verificado em 18/12/2026, no container (numa pilha separada, `COMPOSE_PROJECT_NAME=couple-salaries`;
+ver [pendências](#pendências-abertas)) e no `apps/web`:
+
+- `bin/rails test` → `349 runs, 1262 assertions, 0 failures, 0 errors`;
+- `bin/rubocop` → 176 arquivos, sem infrações; `bin/brakeman` → nenhum aviso;
+- migration de ida e volta contra dois casamentos no formato antigo (um com renda de
+  R$ 15.800, outro sem): o valor foi para `other_income_cents`, com um salário de R$ 5.000 a
+  renda virou R$ 20.800; no `db:rollback` a coluna antiga voltou com R$ 15.800; `structure.sql`
+  idêntico depois de migrar de novo;
+- `db:seed`: renda de demonstração R$ 15.800 (8.200 + 6.900 + 700), igual à de antes;
+- `pnpm typecheck`, `pnpm lint`, `pnpm test` (30 testes) e `pnpm build`, todos passando;
+- E2E_RESULT
 
 ### Sessão de 14/12/2026: investimentos e controle mensal
 
@@ -219,28 +269,32 @@ Corrigido em `f438bca`; a execução seguinte passou inteira, API e web.
 
 ## Próximos passos
 
-0. **Olhar o que entrou em 14/12** (contas com investimento, controle mensal), confirmar as
+0. **Salário de cada noivo** (18/12): olhar no branch `claude/couple-salaries`, confirmar as
+   [quatro decisões minhas](#sessão-de-18122026-salário-de-cada-noivo) e dizer se vai para a
+   `main`. Depois de publicado, o João e a Yanis informam cada um o seu em Controle mensal →
+   Renda do mês → Alterar.
+1. **Olhar o que entrou em 14/12** (contas com investimento, controle mensal), confirmar as
    [quatro decisões](#sessão-de-14122026-investimentos-e-controle-mensal) e **abrir as
    contas em produção** para conferir que rendimento e aporte mensal foram para o
    investimento certo depois da migration.
    Para ver: `docker compose up -d`, `docker compose run --rm api bin/rails db:seed`, e
    `pnpm --dir apps/web dev`; ou as capturas em `apps/web/e2e/output`.
-1. **Colocar no ar: Vercel + Supabase, sem custo** (decisão do João em 13/12/2026, depois de
+2. **Colocar no ar: Vercel + Supabase, sem custo** (decisão do João em 13/12/2026, depois de
    não conseguir assinar a Railway; [ADR 0010](../adr/0010-hosting-on-vercel-and-supabase.md)).
    O repositório está pronto e a imagem foi testada localmente como a Vercel a rodaria. Falta
    a parte que só o João faz: criar as contas e seguir o
    [passo a passo](deploy-vercel-supabase.md). No meio dele, o endereço do projeto da API
    entra em `apps/web/vercel.json`.
-2. **Usar de verdade:** criar a conta do casamento, lançar contas, orçamento e contratos reais.
+3. **Usar de verdade:** criar a conta do casamento, lançar contas, orçamento e contratos reais.
    É o uso que mostra o que falta.
-3. Para anexos, um bucket S3 compatível; para convites e o resumo por e-mail, um servidor
+4. Para anexos, um bucket S3 compatível; para convites e o resumo por e-mail, um servidor
    SMTP. Os dois podem vir depois do primeiro acesso.
-4. **Aula:** entregar a [5.7 reapontada](modulo-05/05-7-teste-contra-o-postgres.md#reapontada-em-12122026)
+5. **Aula:** entregar a [5.7 reapontada](modulo-05/05-7-teste-contra-o-postgres.md#reapontada-em-12122026)
    (ler, estragar, estender) e fazer a
    [revisão oral do módulo 5](modulo-05/README.md#revisão-oral-de-fechamento). O `422` não
    testado no ar segue aberto na
    [5.6](modulo-05/05-6-post-e-validacao.md#conferência-3--06122026-tarefas-6-e-7-aula-fechada).
-5. Replanejar os módulos 6 a 10 no formato novo, um de cada vez, quando o anterior fechar.
+6. Replanejar os módulos 6 a 10 no formato novo, um de cada vez, quando o anterior fechar.
 
 ## Pendências abertas
 
@@ -290,7 +344,8 @@ Do sistema (12/12/2026):
   serviço `web` fica "saudável" antes de a API terminar de subir. Na segunda execução passa.
   Falta um `healthcheck` na `api` para o `web` esperar por ela.
 - [ ] **Controle mensal, o que ficou de fora:** as despesas do mês não entram no resumo por
-  e-mail dos vencimentos; a renda é um número só (sem 13º nem mês diferente); não há
+  e-mail dos vencimentos; o salário de cada um é um valor só, sem histórico (um aumento
+  reescreve a sobra dos meses passados), e não há 13º nem mês diferente; não há
   importação de fatura de cartão, a fatura é uma despesa com o valor total.
 - [ ] **Investimentos, o que ficou de fora:** não têm vencimento nem carência; a projeção
   supõe que qualquer um pode ser resgatado no mês em que o caixa acaba. Imposto de renda
@@ -304,6 +359,13 @@ Do sistema (12/12/2026):
   que foi registrado *depois* do saldo) erra no caso inverso. É decisão de produto
   ([ADR 0004](../adr/0004-money-installments-and-allocations.md),
   `app/queries/reports/account_balances.rb`).
+- [ ] **A pilha de desenvolvimento da pasta principal não sobe.** O volume `mywedding_pgdata`
+  é de antes de 12/12/2026: os bancos `my_wedding_*` pertencem ao `postgres`, e a API, que
+  conecta como `my_wedding`, não consegue usá-los (o papel foi criado em 18/12 com o script de
+  `docker/postgres/init`, mas não basta). O volume de gems também estava vazio (`bundle install`
+  resolveu). Em 18/12 a verificação rodou numa pilha separada (`COMPOSE_PROJECT_NAME=couple-salaries`).
+  Para a principal: `docker compose down -v` (apaga os dados de desenvolvimento e o `sql_lab`
+  das aulas) ou apagar só os bancos `my_wedding_*`. **Decisão do João**, porque apaga dados.
 - [ ] O banco de desenvolvimento fica com casamentos "Casamento de teste" criados pelo
   teste de navegador (o do worktree de 14/12 tem 5). `docker compose down -v` seguido de
   `db:seed` limpa tudo; `bin/rails db:seed:replant` refaz só os dados.

@@ -1,6 +1,6 @@
 ---
 tipo: referencia
-atualizado: 2026-12-14
+atualizado: 2026-12-18
 aliases:
   - Sistema implementado
   - Mapa do código
@@ -13,10 +13,12 @@ tags:
 Em 12/12/2026 o Claude implementou o roadmap inteiro do [README](../../README.md#roadmap), a
 pedido do João ([mudança de rota](00-plano-de-estudos.md#mudança-de-rota-12122026)). Esta nota
 é a ponte entre o código e o curso: para cada módulo, **onde está o exemplo** que a aula vai
-ler, estragar e estender. As decisões e os motivos estão nos [ADRs](../adr/), de 0002 a 0012.
+ler, estragar e estender. As decisões e os motivos estão nos [ADRs](../adr/), de 0002 a 0013.
 
 Em 14/12/2026 entraram duas coisas pedidas pelo João: **investimento separado da conta** e o
 **controle mensal** de gastos. Estão na seção [Contas, investimentos e controle mensal](#contas-investimentos-e-controle-mensal).
+Em 18/12/2026 a renda do controle mensal passou a ser **o salário de cada noivo mais as outras
+rendas** ([ADR 0013](../adr/0013-income-from-member-salaries.md)), na mesma seção.
 
 > [!tip] Como subir
 > `docker compose up -d`, depois `pnpm --dir apps/web dev`. O passo a passo, os comandos de
@@ -143,6 +145,11 @@ Entrou em 14/12/2026 ([ADR 0011](../adr/0011-investments-inside-accounts.md),
 | Tela com muitos diálogos sobre a mesma lista | `apps/web/src/components/InvestmentsSection.tsx` |
 | Estado na URL | `?mes=2027-01` em `apps/web/src/pages/MonthlyPage.tsx` (`useSearchParams`) |
 | Trocar de parâmetro sem piscar a tela | `keepPrevious` em `apps/web/src/lib/hooks.ts` |
+| Valor derivado no lugar de coluna | `Wedding#monthly_income_cents` em `app/models/wedding.rb`: soma os salários e as outras rendas; o relatório mensal nem percebeu a troca |
+| A mesma resposta, conforme quem pergunta | `Serialize.membership(membership, viewer:)` em `app/serializers/serialize.rb`: o salário só sai para quem administra |
+| Permissão por dono do registro, não só por papel | `monthly_salary_cents` no `members_controller.rb`: só a própria associação, e só de quem administra |
+| Regra entre duas colunas no banco | `memberships_salary_only_for_owners` em `db/structure.sql` (`role = 'owner' OR monthly_salary_cents IS NULL`) |
+| Renomear coluna com dado dentro | `db/migrate/20261218100000_add_salaries_to_memberships.rb`: tira o `CHECK`, renomeia, põe o `CHECK` novo |
 
 ## Erros da implementação
 
