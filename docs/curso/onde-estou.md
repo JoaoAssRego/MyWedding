@@ -91,7 +91,10 @@ ver [pendências](#pendências-abertas)) e no `apps/web`:
   "each one in the couple records their own salary, never the other's".
 
 **Na `main` desde 18/12/2026**, a pedido do João ("pode commitar e dar merge com a main"),
-por avanço direto, como em 15/12.
+por avanço direto, como em 15/12. Antes, a `main` do GitHub tinha andado (a entrada no
+contrato, de outra sessão); ela foi mesclada no branch sem conflito e tudo rodou de novo:
+`bin/rails test` → `350 runs, 1264 assertions, 0 failures`; RuboCop e Brakeman limpos;
+`pnpm typecheck`, `lint`, `test` (32) e `build` passando; e2e com as 31 verificações passando.
 
 ### Sessão de 14/12/2026: investimentos e controle mensal
 
