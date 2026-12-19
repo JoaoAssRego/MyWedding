@@ -13,7 +13,7 @@ import { addMonths, formatDate, formatLongMonth, formatMonth, formatShortDate, m
 import { useApiMutation, useApiQuery, useCurrentSession } from "@/lib/hooks";
 import { BILL_CATEGORIES, BILL_RECURRENCES } from "@/lib/labels";
 import { formatCents, percentOf } from "@/lib/money";
-import type { Account, Bill, BillCategory, BillItem, BillRecurrence, BillStatus, MonthlyReport, Wedding } from "@/lib/types";
+import type { Account, Bill, BillCategory, BillItem, BillRecurrence, BillStatus, Member, MonthlyReport, Wedding } from "@/lib/types";
 
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
 const BILLS_COLOR = "var(--color-series-bills)";
@@ -279,15 +279,36 @@ function AdjustDialog({ item, onClose }: { item: BillItem; onClose: () => void }
   );
 }
 
-function IncomeDialog({ income, onClose }: { income: number | null; onClose: () => void }) {
-  const amount = useMoneyField(income);
-  const empty = amount.text.trim() === "";
+/** "Ana Souza" -> "Ana": enough to tell the two of them apart on a small card. */
+function firstName(member: Member): string {
+  return member.user.name.trim().split(/\s+/)[0] ?? member.user.name;
+}
 
-  const save = useApiMutation(() => api.patch<Wedding>("/wedding", { monthly_income_cents: empty ? null : amount.cents }), {
-    toastError: false,
-    success: "Renda atualizada.",
-    onSuccess: onClose,
-  });
+/** "Ana R$ 8.200,00 · Bruno R$ 6.900,00 · outras R$ 700,00": where the income comes from. */
+function incomeSources(owners: Member[], otherIncome: number | null): string[] {
+  const salaries = owners
+    .filter((member) => member.monthly_salary_cents != null)
+    .map((member) => `${firstName(member)} ${formatCents(member.monthly_salary_cents ?? 0)}`);
+  return otherIncome === null ? salaries : [...salaries, `outras ${formatCents(otherIncome)}`];
+}
+
+/**
+ * Each one in the couple says their own salary; the other income belongs to
+ * the wedding. The salary of the other one shows, but only they change it.
+ */
+function IncomeDialog({ self, others, otherIncome, onClose }: { self: Member; others: Member[]; otherIncome: number | null; onClose: () => void }) {
+  const salary = useMoneyField(self.monthly_salary_cents);
+  const other = useMoneyField(otherIncome);
+  const salaryEmpty = salary.text.trim() === "";
+  const otherEmpty = other.text.trim() === "";
+
+  const save = useApiMutation(
+    async () => {
+      await api.patch<Member>(`/members/${self.id}`, { monthly_salary_cents: salaryEmpty ? null : salary.cents });
+      await api.patch<Wedding>("/wedding", { other_income_cents: otherEmpty ? null : other.cents });
+    },
+    { toastError: false, success: "Renda atualizada.", onSuccess: onClose },
+  );
 
   function submit(event: FormEvent) {
     event.preventDefault();
@@ -299,19 +320,42 @@ function IncomeDialog({ income, onClose }: { income: number | null; onClose: () 
       open
       onOpenChange={onClose}
       title="Renda do mês"
-      description="Quanto entra para vocês dois num mês comum, já sem os descontos. É contra esse número que o gasto de cada mês é comparado."
+      description="O salário de cada um de vocês mais as outras rendas. É contra essa soma que o gasto de cada mês é comparado."
       size="sm"
     >
       <form onSubmit={submit} className="space-y-4">
-        <Field label="Renda mensal" optional hint="Vazio: o controle mostra os gastos sem calcular a sobra." error={fieldError(save.error, "monthly_income_cents")}>
-          <MoneyInput autoFocus value={amount.text} onChange={amount.setText} />
+        <Field
+          label="Seu salário"
+          optional
+          hint="O que cai na conta num mês comum, já sem os descontos. Cada um informa o seu."
+          error={fieldError(save.error, "monthly_salary_cents")}
+        >
+          <MoneyInput autoFocus value={salary.text} onChange={salary.setText} />
+        </Field>
+        {others.length > 0 && (
+          <ul className="space-y-1 rounded-lg bg-sunken px-3 py-2.5 text-sm text-ink-soft">
+            {others.map((member) => (
+              <li key={member.id} className="flex flex-wrap justify-between gap-x-3">
+                <span>Salário de {firstName(member)}</span>
+                {member.monthly_salary_cents == null ? <span>não informado</span> : <Money cents={member.monthly_salary_cents} className="text-ink" />}
+              </li>
+            ))}
+          </ul>
+        )}
+        <Field
+          label="Outras rendas"
+          optional
+          hint="Aluguel, trabalhos por fora: o que entra todo mês além dos salários."
+          error={fieldError(save.error, "other_income_cents")}
+        >
+          <MoneyInput value={other.text} onChange={other.setText} />
         </Field>
         <FormError error={save.error} />
         <ModalActions>
           <Button variant="secondary" onClick={onClose}>
             Cancelar
           </Button>
-          <Button type="submit" disabled={save.isPending || (!empty && amount.cents === null)}>
+          <Button type="submit" disabled={save.isPending || (!salaryEmpty && salary.cents === null) || (!otherEmpty && other.cents === null)}>
             Salvar
           </Button>
         </ModalActions>
@@ -322,7 +366,21 @@ function IncomeDialog({ income, onClose }: { income: number | null; onClose: () 
 
 // --- sections ---------------------------------------------------------------------------------
 
-function Summary({ report, isOwner, onEditIncome }: { report: MonthlyReport; isOwner: boolean; onEditIncome: () => void }) {
+/**
+ * `onEditIncome` is null for a member, who only sees the total, and while the
+ * owner's list of people is still loading.
+ */
+function Summary({
+  report,
+  isOwner,
+  sources,
+  onEditIncome,
+}: {
+  report: MonthlyReport;
+  isOwner: boolean;
+  sources: string[];
+  onEditIncome: (() => void) | null;
+}) {
   const { totals, income_cents: income } = report;
   const leftover = totals.leftover_cents;
   return (
@@ -332,13 +390,16 @@ function Summary({ report, isOwner, onEditIncome }: { report: MonthlyReport; isO
           label="Renda do mês"
           value={income === null ? <span className="text-ink-soft">Não informada</span> : formatCents(income)}
           hint={
-            isOwner ? (
-              <button type="button" className="text-accent hover:underline" onClick={onEditIncome}>
-                {income === null ? "Informar a renda" : "Alterar"}
-              </button>
-            ) : (
-              "Quem criou o casamento informa a renda."
-            )
+            !isOwner ? (
+              "Quem administra o casamento informa a renda."
+            ) : onEditIncome ? (
+              <>
+                {sources.length > 0 && <span className="block">{sources.join(" · ")}</span>}
+                <button type="button" className="text-accent hover:underline" onClick={onEditIncome}>
+                  {income === null ? "Informar a renda" : "Alterar"}
+                </button>
+              </>
+            ) : undefined
           }
         />
         <Stat
@@ -716,6 +777,13 @@ export function MonthlyPage() {
   const bills = useApiQuery<Bill[]>(["bills"], "/bills");
   const accounts = useApiQuery<Account[]>(["accounts"], "/accounts");
 
+  const isOwner = session.role === "owner";
+  // The salaries are only sent to the owners; a member sees the total alone.
+  const members = useApiQuery<Member[]>(["members"], "/members", undefined, { enabled: isOwner });
+  const owners = (members.data ?? []).filter((member) => member.role === "owner");
+  const self = owners.find((member) => member.user.id === session.user.id);
+  const otherIncome = session.wedding?.other_income_cents ?? null;
+
   const [billDialog, setBillDialog] = useState<{ record?: Bill } | null>(null);
   const [editingIncome, setEditingIncome] = useState(false);
 
@@ -753,7 +821,12 @@ export function MonthlyPage() {
           // While another month loads, the one on screen stays, dimmed.
           <div className={cn("space-y-6 transition-opacity", report.isPlaceholderData && "opacity-60")}>
             <OverdueBanner overdue={data.overdue} onMonth={setMonth} />
-            <Summary report={data} isOwner={session.role === "owner"} onEditIncome={() => setEditingIncome(true)} />
+            <Summary
+              report={data}
+              isOwner={isOwner}
+              sources={incomeSources(owners, otherIncome)}
+              onEditIncome={self ? () => setEditingIncome(true) : null}
+            />
             <Card>
               <CardHeader
                 title="Próximos doze meses"
@@ -767,7 +840,14 @@ export function MonthlyPage() {
             <MonthInstallments report={data} />
             <Categories report={data} />
             <RegisteredBills bills={bills.data ?? []} onEdit={(record) => setBillDialog({ record })} />
-            {editingIncome && <IncomeDialog income={data.income_cents} onClose={() => setEditingIncome(false)} />}
+            {editingIncome && self && (
+              <IncomeDialog
+                self={self}
+                others={owners.filter((member) => member.id !== self.id)}
+                otherIncome={otherIncome}
+                onClose={() => setEditingIncome(false)}
+              />
+            )}
           </div>
         )}
       </QueryState>

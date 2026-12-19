@@ -1,7 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { Copy, ExternalLink, Send, Trash2, UserMinus, X } from "lucide-react";
 import { useState, type FormEvent, type ReactNode } from "react";
-import { useNavigate } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/dialog";
 import { Checkbox, Field, FormError, Input, Select, Textarea } from "@/components/ui/form";
@@ -11,6 +11,7 @@ import { api, fieldError } from "@/lib/api";
 import { formatDate } from "@/lib/dates";
 import { useApiMutation, useApiQuery, useCopy, useCurrentSession } from "@/lib/hooks";
 import { formatPercent, ROLES } from "@/lib/labels";
+import { formatCents } from "@/lib/money";
 import { SESSION_KEY } from "@/lib/queryClient";
 import type { CdiInfo, Invitation, Member, Role, SessionData, User, Wedding } from "@/lib/types";
 
@@ -424,7 +425,7 @@ function PeopleSection({ user, isOwner }: { user: User; isOwner: boolean }) {
     <Card>
       <CardHeader
         title="Pessoas"
-        description={`Quem planeja junto. “${ROLES.owner}” pode mudar os dados do casamento, convidar e remover pessoas; “${ROLES.member}” registra e consulta todo o resto.`}
+        description={`Quem planeja junto. “${ROLES.owner}” pode mudar os dados do casamento, convidar e remover pessoas, e informa o próprio salário; “${ROLES.member}” registra e consulta todo o resto.`}
       />
       <QueryState query={members}>
         {(list) => (
@@ -440,6 +441,20 @@ function PeopleSection({ user, isOwner }: { user: User; isOwner: boolean }) {
                       {isSelf && <Badge tone="accent">Você</Badge>}
                     </p>
                     <p className="truncate text-sm text-ink-soft">{member.user.email}</p>
+                    {/* The API sends the salaries to the owners only, and only an owner has one. */}
+                    {isOwner && member.role === "owner" && (
+                      <p className="text-sm text-ink-soft">
+                        Salário: {member.monthly_salary_cents == null ? "não informado" : <span className="tabular text-ink">{formatCents(member.monthly_salary_cents)}</span>}
+                        {isSelf && (
+                          <>
+                            {" · "}
+                            <Link to="/mensal" className="text-accent hover:underline">
+                              alterar no controle mensal
+                            </Link>
+                          </>
+                        )}
+                      </p>
+                    )}
                     {isSelf && (
                       <Checkbox
                         className="mt-3"

@@ -157,8 +157,21 @@ async function newCouple(browser) {
   });
   await shot(page, "03a-account-with-investment");
 
+  await check("the salary and the other income add up to the income of the month", async () => {
+    await page.goto(`${BASE}/mensal`);
+    await page.getByRole("heading", { name: "Controle mensal" }).waitFor();
+    await page.getByRole("button", { name: "Informar a renda" }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByLabel(/Seu salário/).fill("7500");
+    await dialog.getByLabel(/Outras rendas/).fill("500");
+    await dialog.getByRole("button", { name: "Salvar" }).click();
+    await page.getByText("Renda atualizada.").waitFor();
+    await page.getByText(/outras R\$\s500,00/).waitFor();
+    const report = await api(page, "GET", "/reports/monthly");
+    if (report.income_cents !== 800000) throw new Error(`expected 800000 cents of income, got ${report.income_cents}`);
+  });
+
   await check("a monthly bill is registered and paid from the account on the monthly page", async () => {
-    await api(page, "PATCH", "/wedding", { monthly_income_cents: 800000 });
     await page.goto(`${BASE}/mensal`);
     await page.getByRole("heading", { name: "Controle mensal" }).waitFor();
     await page.getByRole("button", { name: "Cadastrar uma despesa" }).click();

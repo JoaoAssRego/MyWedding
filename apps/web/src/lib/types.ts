@@ -23,7 +23,9 @@ export interface Wedding {
   venue_name: string | null;
   venue_address: string | null;
   ceremony_at: string | null;
-  /** What the couple earns in a month; null until they say. */
+  /** Income besides the salaries (rent, freelance work); only the owners change it. */
+  other_income_cents: number | null;
+  /** The salaries of the owners plus the other income; null until anyone says. */
   monthly_income_cents: number | null;
 }
 
@@ -39,6 +41,8 @@ export interface Member {
   role: Role;
   notify_due_digest: boolean;
   user: User;
+  /** Net monthly salary. Sent only to the owners; only an owner has one. */
+  monthly_salary_cents?: number | null;
 }
 
 export interface Invitation {
