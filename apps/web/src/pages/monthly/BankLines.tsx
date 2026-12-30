@@ -1,7 +1,7 @@
-import { ArrowLeftRight, EyeOff, Link2, Receipt, Undo2 } from "lucide-react";
+import { ArrowLeftRight, EyeOff, Link2, Receipt, ReceiptText, Undo2 } from "lucide-react";
 import { useState } from "react";
 import { Money } from "@/components/domain";
-import { CreateEntryDialog, CreatePaymentDialog } from "@/components/StatementLineDialogs";
+import { CreateEntryDialog, CreatePaymentDialog, PayBillFromLineDialog } from "@/components/StatementLineDialogs";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/layout";
 import { useToast } from "@/components/ui/toast";
@@ -36,6 +36,7 @@ export function BankLines({ day, pending, accounts }: { day: string; pending: St
   const toast = useToast();
   const [creatingEntry, setCreatingEntry] = useState<StatementLine | null>(null);
   const [creatingPayment, setCreatingPayment] = useState<StatementLine | null>(null);
+  const [payingBill, setPayingBill] = useState<StatementLine | null>(null);
   const query = useApiQuery<StatementLine[]>(["statement_lines"], "/statement_lines", { posted_on: day, per: 200 });
 
   const match = useApiMutation(
@@ -98,17 +99,22 @@ export function BankLines({ day, pending, accounts }: { day: string; pending: St
               )}
               {line.suggestions && payments.length + entries.length === 0 && (
                 <p className="text-[13px] text-ink-soft">
-                  Nada registrado com este valor nesta conta em até 3 dias desta data. Criem o registro que falta ou ignorem a linha.
+                  Nada registrado com este valor nesta conta em até 3 dias desta data. Digam o que foi, ou ignorem a linha.
                 </p>
               )}
               <div className="flex flex-wrap gap-1.5">
                 {line.amount_cents < 0 && (
-                  <Button variant="secondary" size="sm" disabled={busy} onClick={() => setCreatingPayment(line)}>
-                    <Receipt /> Criar pagamento
-                  </Button>
+                  <>
+                    <Button variant="secondary" size="sm" disabled={busy} onClick={() => setPayingBill(line)}>
+                      <ReceiptText /> Despesa da casa
+                    </Button>
+                    <Button variant="secondary" size="sm" disabled={busy} onClick={() => setCreatingPayment(line)}>
+                      <Receipt /> Pagamento do casamento
+                    </Button>
+                  </>
                 )}
                 <Button variant="secondary" size="sm" disabled={busy} onClick={() => setCreatingEntry(line)}>
-                  <ArrowLeftRight /> Criar movimentação
+                  <ArrowLeftRight /> Outra movimentação
                 </Button>
                 <Button variant="ghost" size="sm" disabled={busy} onClick={() => ignore.mutate(line)}>
                   <EyeOff /> Ignorar
@@ -143,6 +149,7 @@ export function BankLines({ day, pending, accounts }: { day: string; pending: St
       )}
 
       {creatingEntry && <CreateEntryDialog line={creatingEntry} accountName={accountName(creatingEntry)} onClose={() => setCreatingEntry(null)} />}
+      {payingBill && <PayBillFromLineDialog line={payingBill} accountName={accountName(payingBill)} onClose={() => setPayingBill(null)} />}
       {creatingPayment && (
         <CreatePaymentDialog line={creatingPayment} accountName={accountName(creatingPayment)} onClose={() => setCreatingPayment(null)} />
       )}
