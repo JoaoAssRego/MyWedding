@@ -374,8 +374,8 @@ Corrigido em `f438bca`; a execução seguinte passou inteira, API e web.
 
 Do sistema (12/12/2026):
 
-- [ ] **CI da API vermelha na `main` desde 18/12/2026**: a correção está no branch
-  `claude/unified-payments-calendar-c46bab`, esperando o ok do João para ir à `main`.
+- [ ] **CI da API vermelha na `main` desde 18/12/2026**: a correção das gems foi para a `main`
+  em 29/12/2026, com o ok do João. Conferir no GitHub se a execução ficou verde e fechar este item.
 - [ ] **Calendário financeiro: rodar o e2e e olhar a tela**
   ([Estado](#sessão-de-29122026-calendário-financeiro)). API e web sobem em deploys
   separados: o formato de `overdue` mudou, e a tela antiga aberta no navegador precisa ser recarregada.
