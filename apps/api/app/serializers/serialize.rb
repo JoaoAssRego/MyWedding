@@ -59,7 +59,7 @@ module Serialize
     {
       id: vendor.id, name: vendor.name, category_id: vendor.category_id, category_name: vendor.category&.name,
       contact_name: vendor.contact_name, phone: vendor.phone, email: vendor.email, document: vendor.document,
-      notes: vendor.notes
+      notes: vendor.notes, quoted_cents: vendor.quoted_cents
     }
   end
 

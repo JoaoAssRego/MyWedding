@@ -77,6 +77,45 @@ class FinanceApiTest < ActionDispatch::IntegrationTest
     assert_equal [ "não é um número inteiro" ], error["fields"]["planned_cents"]
   end
 
+  # --- vendors and their quotes ------------------------------------------------
+
+  test "a vendor's quote is recorded, changed and cleared" do
+    api_post "/vendors", name: "DJ Lume", quoted_cents: 3_800_00
+    assert_response :created
+    assert_equal 3_800_00, data["quoted_cents"]
+    id = data["id"]
+
+    api_patch "/vendors/#{id}", quoted_cents: 3_500_00
+    assert_equal 3_500_00, data["quoted_cents"]
+
+    # A change to something else leaves the quote alone.
+    api_patch "/vendors/#{id}", phone: "(19) 98888-0000"
+    assert_equal 3_500_00, data["quoted_cents"]
+
+    api_patch "/vendors/#{id}", quoted_cents: nil
+    assert_response :success
+    api_get "/vendors"
+    assert_nil data.first.fetch("quoted_cents")
+  end
+
+  test "a quote of zero, negative or with decimals is refused" do
+    [ 0, -100, 1750000.4 ].each do |cents|
+      api_post "/vendors", name: "DJ Lume", quoted_cents: cents
+      assert_response :unprocessable_content
+      assert_equal %w[quoted_cents], error["fields"].keys
+    end
+  end
+
+  test "a quote is not a commitment: the budget report ignores it" do
+    category_id = create_category_via_api("Música")
+    api_post "/budget_lines", category_id: category_id, description: "Banda", planned_cents: 5_000_00
+    api_post "/vendors", name: "DJ Lume", category_id: category_id, quoted_cents: 3_800_00
+
+    api_get "/reports/budget"
+    assert_equal 0, data["totals"]["committed_cents"]
+    assert_equal 5_000_00, data["totals"]["variance_cents"]
+  end
+
   # --- contracts and installments ---------------------------------------------
 
   test "a contract is created with installments that add up to the total, cent by cent" do

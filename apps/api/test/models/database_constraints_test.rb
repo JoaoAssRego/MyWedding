@@ -20,6 +20,14 @@ class DatabaseConstraintsTest < ActiveSupport::TestCase
     end
   end
 
+  test "a vendor's quote is either absent or greater than zero" do
+    in_wedding(@wedding) do
+      vendor = create_vendor
+      assert_nil vendor.quoted_cents
+      assert_violates("vendors_quoted_cents_check") { vendor.update_column(:quoted_cents, 0) }
+    end
+  end
+
   test "an installment amount must be greater than zero" do
     in_wedding(@wedding) do
       installment = create_contract.installments.first

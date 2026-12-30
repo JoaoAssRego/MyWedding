@@ -1535,7 +1535,9 @@ CREATE TABLE public.vendors (
     notes text,
     created_at timestamp(6) without time zone NOT NULL,
     updated_at timestamp(6) without time zone NOT NULL,
-    CONSTRAINT vendors_name_present CHECK ((btrim(name) <> ''::text))
+    quoted_cents bigint,
+    CONSTRAINT vendors_name_present CHECK ((btrim(name) <> ''::text)),
+    CONSTRAINT vendors_quoted_cents_check CHECK (((quoted_cents IS NULL) OR (quoted_cents > 0)))
 );
 
 ALTER TABLE ONLY public.vendors FORCE ROW LEVEL SECURITY;
@@ -3761,6 +3763,7 @@ ALTER TABLE public.vendors ENABLE ROW LEVEL SECURITY;
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261229100000'),
 ('20261218100000'),
 ('20261214101000'),
 ('20261214100000'),

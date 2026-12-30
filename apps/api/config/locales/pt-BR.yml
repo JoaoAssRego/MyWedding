@@ -81,6 +81,7 @@ pt-BR:
         contact_name: "Contato"
         phone: "Telefone"
         document: "CPF/CNPJ"
+        quoted_cents: "Valor cotado"
         contracts: "Contratos"
       contract:
         <<: *defaults

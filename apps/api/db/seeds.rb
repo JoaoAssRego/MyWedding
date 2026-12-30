@@ -67,6 +67,10 @@ Tenant.with(wedding) do
   photographer = Vendor.create!(name: "Gauss Fotografia", category: categories["Fotografia"], email: "contato@gauss.example")
   buffet = Vendor.create!(name: "Sabor & Arte Buffet", category: categories["Buffet"])
   florist = Vendor.create!(name: "Ateliê das Flores", category: categories["Decoração"])
+  # Still being compared: one quote under the budget of the category, one over it.
+  Vendor.create!(name: "DJ Lume", category: categories["Música"], phone: "(19) 98888-0000", quoted_cents: 3_800_00)
+  Vendor.create!(name: "Banda Aurora", category: categories["Música"], contact_name: "Lia",
+    email: "lia@aurora.example", quoted_cents: 5_600_00)
 
   venue_contract = Contracts::Create.call(
     attributes: { vendor: venue, category: categories["Espaço"], description: "Locação do casarão",

@@ -29,7 +29,7 @@ module Api
       private
 
       def vendor_params
-        params.permit(:name, :category_id, :contact_name, :phone, :email, :document, :notes)
+        params.permit(:name, :category_id, :contact_name, :phone, :email, :document, :notes, :quoted_cents)
       end
     end
   end
