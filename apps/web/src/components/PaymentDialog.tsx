@@ -1,15 +1,13 @@
-import { Paperclip, Pencil, Plus, Receipt, Trash2 } from "lucide-react";
+import { Plus, Trash2 } from "lucide-react";
 import { useState, type FormEvent } from "react";
-import { Link, useSearchParams } from "react-router";
-import { Attachments } from "@/components/Attachments";
-import { Money } from "@/components/domain";
+import { Link } from "react-router";
 import { Button } from "@/components/ui/button";
-import { ConfirmDialog, Modal, ModalActions } from "@/components/ui/dialog";
+import { Modal, ModalActions } from "@/components/ui/dialog";
 import { Field, FormError, Input, MoneyInput, Select, Textarea } from "@/components/ui/form";
-import { Badge, Card, EmptyState, PageHeader, Pager, QueryState, Spinner, Table, Td, Th, Tr } from "@/components/ui/layout";
+import { Spinner } from "@/components/ui/layout";
 import { api, fieldError } from "@/lib/api";
 import { formatDate, todayISO } from "@/lib/dates";
-import { useApiMutation, useApiPage, useApiQuery } from "@/lib/hooks";
+import { useApiMutation, useApiQuery } from "@/lib/hooks";
 import { PAYMENT_METHODS } from "@/lib/labels";
 import { centsToInput, formatCents, parseCents } from "@/lib/money";
 import type { Account, Category, Installment, Payment, PaymentMethod, Vendor } from "@/lib/types";
@@ -54,6 +52,8 @@ interface Row {
 interface FormProps {
   payment?: Payment;
   preselectedId?: number;
+  /** The day a new payment starts with. */
+  day?: string;
   accounts: Account[];
   vendors: Vendor[];
   categories: Category[];
@@ -61,11 +61,11 @@ interface FormProps {
   onClose: () => void;
 }
 
-function PaymentForm({ payment, preselectedId, accounts, vendors, categories, targets, onClose }: FormProps) {
+function PaymentForm({ payment, preselectedId, day, accounts, vendors, categories, targets, onClose }: FormProps) {
   const preselected = payment ? undefined : targets.find((target) => target.id === preselectedId);
 
   const [account, setAccount] = useState(String(payment?.account_id ?? accounts[0]?.id ?? ""));
-  const [paidOn, setPaidOn] = useState(payment?.paid_on ?? todayISO());
+  const [paidOn, setPaidOn] = useState(payment?.paid_on ?? day ?? todayISO());
   const [amount, setAmount] = useState(centsToInput(payment?.amount_cents ?? preselected?.availableCents));
   const [method, setMethod] = useState<PaymentMethod>(payment?.payment_method ?? "pix");
   const [vendor, setVendor] = useState(String(payment?.vendor_id ?? preselected?.vendorId ?? ""));
@@ -126,7 +126,7 @@ function PaymentForm({ payment, preselectedId, accounts, vendors, categories, ta
       };
       return payment ? api.patch<Payment>(`/payments/${payment.id}`, body) : api.post<Payment>("/payments", body);
     },
-    { toastError: false, success: payment ? "Pagamento atualizado." : "Pagamento registrado.", onSuccess: onClose },
+    { toastError: false, success: payment ? "Pagamento atualizado." : `Pagamento registrado em ${formatDate(paidOn)}.`, onSuccess: onClose },
   );
 
   function submit(event: FormEvent) {
@@ -262,7 +262,17 @@ function PaymentForm({ payment, preselectedId, accounts, vendors, categories, ta
 }
 
 /** Loads what the form needs, then mounts it: the form's initial state depends on that data. */
-function PaymentDialog({ payment, preselectedId, onClose }: { payment?: Payment; preselectedId?: number; onClose: () => void }) {
+export function PaymentDialog({
+  payment,
+  preselectedId,
+  day,
+  onClose,
+}: {
+  payment?: Payment;
+  preselectedId?: number;
+  day?: string;
+  onClose: () => void;
+}) {
   const accounts = useApiQuery<Account[]>(["accounts"], "/accounts");
   const vendors = useApiQuery<Vendor[]>(["vendors"], "/vendors");
   const categories = useApiQuery<Category[]>(["categories"], "/categories");
@@ -296,6 +306,7 @@ function PaymentDialog({ payment, preselectedId, onClose }: { payment?: Payment;
         <PaymentForm
           payment={payment}
           preselectedId={preselectedId}
+          day={day}
           accounts={usable}
           vendors={vendors.data ?? []}
           categories={categories.data ?? []}
@@ -304,192 +315,5 @@ function PaymentDialog({ payment, preselectedId, onClose }: { payment?: Payment;
         />
       )}
     </Modal>
-  );
-}
-
-function PaymentTitle({ payment }: { payment: Payment }) {
-  const title = payment.vendor_name ?? payment.allocations[0]?.vendor_name ?? payment.description ?? "Gasto avulso";
-  const detail = title === payment.description ? null : payment.description;
-  return (
-    <>
-      <span className="font-medium">{title}</span>
-      {detail && <span className="block text-xs text-ink-soft">{detail}</span>}
-    </>
-  );
-}
-
-function AllocationSummary({ payment }: { payment: Payment }) {
-  return (
-    <ul className="space-y-0.5 text-xs text-ink-soft">
-      {payment.allocations.map((allocation) => (
-        <li key={allocation.id}>
-          <Link to={`/contratos/${allocation.contract_id}`} className="hover:text-accent hover:underline">
-            {allocation.contract_description} · parcela {allocation.installment_number}
-          </Link>{" "}
-          <span className="tabular">({formatCents(allocation.amount_cents)})</span>
-        </li>
-      ))}
-      {payment.unallocated_cents > 0 && (
-        <li>
-          Gasto avulso{payment.category_name ? ` em ${payment.category_name}` : ""}{" "}
-          {payment.allocations.length > 0 && <span className="tabular">({formatCents(payment.unallocated_cents)})</span>}
-        </li>
-      )}
-    </ul>
-  );
-}
-
-export function PaymentsPage() {
-  const [search, setSearch] = useSearchParams();
-  const preselectedId = search.get("installment_id") ? Number(search.get("installment_id")) : undefined;
-  const [page, setPage] = useState(1);
-  const [accountFilter, setAccountFilter] = useState("");
-
-  const accounts = useApiQuery<Account[]>(["accounts"], "/accounts");
-  const payments = useApiPage<Payment>(["payments"], "/payments", { page, account_id: accountFilter });
-
-  // Arriving from "Pagar" on an installment opens the form with it chosen.
-  const [dialog, setDialog] = useState<{ payment?: Payment; preselectedId?: number } | null>(preselectedId ? { preselectedId } : null);
-  const [attachmentsOf, setAttachmentsOf] = useState<Payment | null>(null);
-  const [deleting, setDeleting] = useState<Payment | null>(null);
-
-  const remove = useApiMutation((payment: Payment) => api.delete(`/payments/${payment.id}`), {
-    success: "Pagamento excluído.",
-    onSuccess: () => setDeleting(null),
-  });
-
-  function closeDialog() {
-    setDialog(null);
-    if (preselectedId) setSearch({}, { replace: true });
-  }
-
-  return (
-    <>
-      <PageHeader
-        title="Pagamentos"
-        description="O que já saiu das contas. Cada pagamento pode quitar uma ou várias parcelas, ou ser um gasto avulso, sem contrato."
-        actions={
-          <Button onClick={() => setDialog({})}>
-            <Plus /> Registrar pagamento
-          </Button>
-        }
-      />
-
-      {(accounts.data?.length ?? 0) > 1 && (
-        <div className="mb-4 max-w-xs">
-          <Field label="Conta">
-            <Select
-              value={accountFilter}
-              onChange={(event) => {
-                setAccountFilter(event.target.value);
-                setPage(1);
-              }}
-            >
-              <option value="">Todas as contas</option>
-              {accounts.data?.map((account) => (
-                <option key={account.id} value={account.id}>
-                  {account.name}
-                </option>
-              ))}
-            </Select>
-          </Field>
-        </div>
-      )}
-
-      <QueryState query={payments}>
-        {({ data: list, meta }) =>
-          list.length === 0 ? (
-            <Card>
-              <EmptyState
-                icon={Receipt}
-                title="Nenhum pagamento registrado"
-                description="Ao pagar uma parcela, registrem aqui: a parcela muda de situação e o saldo da conta acompanha."
-                action={
-                  <Button onClick={() => setDialog({})}>
-                    <Plus /> Registrar o primeiro pagamento
-                  </Button>
-                }
-              />
-            </Card>
-          ) : (
-            <Card>
-              <Table>
-                <thead>
-                  <tr>
-                    <Th>Data</Th>
-                    <Th>Pagamento</Th>
-                    <Th>Referente a</Th>
-                    <Th>Conta</Th>
-                    <Th numeric>Valor</Th>
-                    <Th>
-                      <span className="sr-only">Ações</span>
-                    </Th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {list.map((payment) => (
-                    <Tr key={payment.id}>
-                      <Td className="whitespace-nowrap">{formatDate(payment.paid_on)}</Td>
-                      <Td>
-                        <PaymentTitle payment={payment} />
-                      </Td>
-                      <Td>
-                        <AllocationSummary payment={payment} />
-                      </Td>
-                      <Td>
-                        <span className="whitespace-nowrap">{payment.account_name}</span>
-                        <span className="mt-0.5 flex flex-wrap gap-1">
-                          <Badge>{PAYMENT_METHODS[payment.payment_method]}</Badge>
-                          {payment.reconciled && <Badge tone="positive">Conciliado</Badge>}
-                        </span>
-                      </Td>
-                      <Td numeric className="font-medium">
-                        <Money cents={payment.amount_cents} />
-                      </Td>
-                      <Td>
-                        <div className="flex justify-end gap-1">
-                          <Button variant="ghost" size="icon" aria-label="Anexos do pagamento" onClick={() => setAttachmentsOf(payment)}>
-                            <Paperclip />
-                          </Button>
-                          <Button variant="ghost" size="icon" aria-label="Editar pagamento" onClick={() => setDialog({ payment })}>
-                            <Pencil />
-                          </Button>
-                          <Button variant="ghost" size="icon" aria-label="Excluir pagamento" onClick={() => setDeleting(payment)}>
-                            <Trash2 />
-                          </Button>
-                        </div>
-                      </Td>
-                    </Tr>
-                  ))}
-                </tbody>
-              </Table>
-              {meta && <Pager page={meta.page} per={meta.per} total={meta.total} onPage={setPage} />}
-            </Card>
-          )
-        }
-      </QueryState>
-
-      {dialog && <PaymentDialog payment={dialog.payment} preselectedId={dialog.preselectedId} onClose={closeDialog} />}
-
-      {attachmentsOf && (
-        <Modal open onOpenChange={() => setAttachmentsOf(null)} title="Anexos do pagamento" description="Comprovante, boleto, nota fiscal.">
-          <Attachments paymentId={attachmentsOf.id} />
-        </Modal>
-      )}
-
-      <ConfirmDialog
-        open={deleting !== null}
-        onOpenChange={() => setDeleting(null)}
-        title="Excluir este pagamento?"
-        description={
-          <>
-            O pagamento de <strong className="font-medium text-ink">{deleting ? formatCents(deleting.amount_cents) : ""}</strong> é excluído e as parcelas
-            que ele quitava voltam a ficar em aberto.
-          </>
-        }
-        pending={remove.isPending}
-        onConfirm={() => deleting && remove.mutate(deleting)}
-      />
-    </>
   );
 }

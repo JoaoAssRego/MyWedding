@@ -43,6 +43,9 @@
      have in the cash flow chart. */
   --color-series-bills: #2f6ca8;
   --color-series-wedding: #c2623f;
+  /* Behind ink text, for what is already paid on the calendar. */
+  --color-series-bills-soft: #e8eff7;
+  --color-series-wedding-soft: #f8ebe4;
 
   --shadow-card: 0 1px 2px rgb(42 36 32 / 0.04), 0 1px 1px rgb(42 36 32 / 0.03);
   --shadow-pop: 0 12px 32px rgb(42 36 32 / 0.16), 0 2px 6px rgb(42 36 32 / 0.08);

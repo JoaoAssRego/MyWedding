@@ -111,9 +111,9 @@ function EntriesSection({ account }: { account: Account }) {
         description={
           <>
             Depósitos e retiradas, incluindo o que foi para os investimentos e as despesas do mês pagas por aqui. Os pagamentos a
-            fornecedores também saem do saldo, mas ficam em{" "}
-            <Link to="/pagamentos" className="text-accent hover:underline">
-              Pagamentos
+            fornecedores também saem do saldo, mas ficam no{" "}
+            <Link to="/mensal" className="text-accent hover:underline">
+              Controle mensal
             </Link>
             .
           </>

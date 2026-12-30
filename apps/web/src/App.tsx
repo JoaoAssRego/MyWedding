@@ -1,5 +1,5 @@
 import { lazy, Suspense, type ComponentType } from "react";
-import { Navigate, Outlet, Route, Routes, useLocation } from "react-router";
+import { Navigate, Outlet, Route, Routes, useLocation, useSearchParams } from "react-router";
 import { AppShell } from "./components/AppShell";
 import { Spinner } from "./components/ui/layout";
 import { useSession } from "./lib/hooks";
@@ -22,13 +22,9 @@ const ContractDetailPage = page(() => import("./pages/ContractDetailPage"), "Con
 const ContractsPage = page(() => import("./pages/ContractsPage"), "ContractsPage");
 const DashboardPage = page(() => import("./pages/DashboardPage"), "DashboardPage");
 const GuestsPage = page(() => import("./pages/GuestsPage"), "GuestsPage");
-const InstallmentsPage = page(() => import("./pages/InstallmentsPage"), "InstallmentsPage");
-const MonthlyPage = page(() => import("./pages/MonthlyPage"), "MonthlyPage");
-const PaymentsPage = page(() => import("./pages/PaymentsPage"), "PaymentsPage");
+const MonthlyPage = page(() => import("./pages/monthly/MonthlyPage"), "MonthlyPage");
 const PublicWeddingPage = page(() => import("./pages/public/PublicWeddingPage"), "PublicWeddingPage");
 const SettingsPage = page(() => import("./pages/SettingsPage"), "SettingsPage");
-const StatementDetailPage = page(() => import("./pages/StatementDetailPage"), "StatementDetailPage");
-const StatementsPage = page(() => import("./pages/StatementsPage"), "StatementsPage");
 const VendorsPage = page(() => import("./pages/VendorsPage"), "VendorsPage");
 
 function FullPageSpinner() {
@@ -58,6 +54,13 @@ function RequireSession() {
   );
 }
 
+/** /pagamentos?installment_id=12 opened the payment form with that installment chosen, and still does. */
+function OldPaymentsLink() {
+  const [params] = useSearchParams();
+  const installment = Number(params.get("installment_id"));
+  return <Navigate to={installment ? `/mensal?pagar=${installment}` : "/mensal"} replace />;
+}
+
 /** Login and signup: someone already logged in goes straight to the app. */
 function GuestOnly() {
   const session = useSession();
@@ -84,12 +87,12 @@ export function App() {
           <Route path="/fornecedores" element={<VendorsPage />} />
           <Route path="/contratos" element={<ContractsPage />} />
           <Route path="/contratos/:id" element={<ContractDetailPage />} />
-          <Route path="/parcelas" element={<InstallmentsPage />} />
-          <Route path="/pagamentos" element={<PaymentsPage />} />
+          {/* Three screens that became the monthly calendar; bookmarks and old e-mails still point at them. */}
+          <Route path="/parcelas" element={<Navigate to="/mensal" replace />} />
+          <Route path="/pagamentos" element={<OldPaymentsLink />} />
+          <Route path="/extratos/*" element={<Navigate to="/mensal?abrir=extratos" replace />} />
           <Route path="/contas" element={<AccountsPage />} />
           <Route path="/contas/:id" element={<AccountDetailPage />} />
-          <Route path="/extratos" element={<StatementsPage />} />
-          <Route path="/extratos/:id" element={<StatementDetailPage />} />
           <Route path="/convidados" element={<GuestsPage />} />
           <Route path="/historico" element={<AuditPage />} />
           <Route path="/configuracoes" element={<SettingsPage />} />

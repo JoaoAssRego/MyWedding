@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { addMonths, daysBetween, formatDate, formatLongDate, formatMonth, formatShortDate, lastDayOfMonth, monthKey, todayISO } from "./dates";
+import {
+  addDays, addMonths, daysBetween, formatDate, formatDayTitle, formatLongDate, formatMonth, formatShortDate, isCalendarDay, lastDayOfMonth,
+  monthKey, todayISO, weekday,
+} from "./dates";
 
 describe("dates", () => {
   it("formats a calendar day without shifting it across time zones", () => {
@@ -36,6 +39,22 @@ describe("dates", () => {
     expect(lastDayOfMonth("2027-02")).toBe("2027-02-28");
     expect(lastDayOfMonth("2028-02")).toBe("2028-02-29");
     expect(lastDayOfMonth("2027-12")).toBe("2027-12-31");
+  });
+
+  it("walks days across months, years and a leap day", () => {
+    expect(addDays("2026-12-31", 1)).toBe("2027-01-01");
+    expect(addDays("2027-03-01", -1)).toBe("2027-02-28");
+    expect(addDays("2028-02-28", 1)).toBe("2028-02-29");
+  });
+
+  it("knows the day of the week", () => {
+    expect(weekday("2026-12-13")).toBe(0);
+    expect(formatDayTitle("2026-12-15")).toBe("terça, 15 de dezembro");
+  });
+
+  it("tells a real day from a text that only looks like one", () => {
+    expect(isCalendarDay("2028-02-29")).toBe(true);
+    for (const text of ["2027-02-29", "2027-13-01", "2027-1-5", "ontem", ""]) expect(isCalendarDay(text)).toBe(false);
   });
 
   it("writes today as the local calendar day", () => {

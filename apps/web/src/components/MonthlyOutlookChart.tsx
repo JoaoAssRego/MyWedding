@@ -15,8 +15,8 @@ const GAP = { stroke: "var(--color-surface)", strokeWidth: 2 };
 
 function MonthTooltip({ month, income }: { month: MonthlyOutlookMonth; income: number | null }) {
   const rows: [string, number, string?][] = [
-    ["Despesas do mês", month.bills_cents, BILLS],
-    ["Parcelas do casamento", month.wedding_cents, WEDDING],
+    ["Casa", month.bills_cents, BILLS],
+    ["Casamento", month.wedding_cents, WEDDING],
     ["Gasto esperado", month.total_cents],
   ];
   if (income !== null) rows.push(["Renda", income], ["Sobra", income - month.total_cents]);
@@ -41,7 +41,7 @@ function MonthTooltip({ month, income }: { month: MonthlyOutlookMonth; income: n
 
 /**
  * What is expected to leave in each of the next twelve months: the bills of
- * the month and, on top, the wedding installments. Both are reais on one
+ * the house and, on top, the wedding. Both are reais on one
  * axis, and the income is a line across it. Clicking a column opens that
  * month. The table under the chart holds every number.
  */
@@ -66,8 +66,8 @@ export function MonthlyOutlookChart({
     <div>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3 text-xs text-ink-soft">
         <div className="flex flex-wrap gap-x-5 gap-y-1">
-          <SeriesKey color={BILLS}>Despesas do mês</SeriesKey>
-          <SeriesKey color={WEDDING}>Parcelas do casamento</SeriesKey>
+          <SeriesKey color={BILLS}>Casa</SeriesKey>
+          <SeriesKey color={WEDDING}>Casamento</SeriesKey>
           {income !== null && (
             <SeriesKey color={INCOME} dashed>
               Renda mensal
@@ -122,7 +122,7 @@ export function MonthlyOutlookChart({
             />
             <Bar
               dataKey="bills_cents"
-              name="Despesas do mês"
+              name="Casa"
               stackId="month"
               fill={BILLS}
               maxBarSize={24}
@@ -137,7 +137,7 @@ export function MonthlyOutlookChart({
             />
             <Bar
               dataKey="wedding_cents"
-              name="Parcelas do casamento"
+              name="Casamento"
               stackId="month"
               fill={WEDDING}
               maxBarSize={24}
@@ -165,7 +165,7 @@ export function MonthlyOutlookChart({
             <thead>
               <tr>
                 <Th>Mês</Th>
-                <Th numeric>Despesas</Th>
+                <Th numeric>Casa</Th>
                 <Th numeric>Casamento</Th>
                 <Th numeric>Gasto esperado</Th>
                 {income !== null && <Th numeric>Sobra da renda</Th>}
