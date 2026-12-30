@@ -171,6 +171,7 @@ para os módulos 6, 7, 8 e 9.
 | A API manda os fatos, a tela arruma | `Serialize.monthly` devolve listas; `apps/web/src/lib/calendar.ts` põe cada uma no seu dia |
 | União discriminada em TypeScript | `Entry` em `lib/calendar.ts`: o `kind` diz quais campos existem |
 | Lógica de tela testada sem tela | `lib/calendar.test.ts` |
+| Três escritas, uma transação | `Statements::Reconcile.pay_bill!`: cadastra a despesa, marca o mês como pago e concilia, ou não faz nada |
 | Evitar N+1 pedindo menos | As sugestões do extrato só vêm para um dia (`GET /statement_lines?posted_on=`) |
 | `scope` com `includes` reaproveitado | `Payment.with_details` em `app/models/payment.rb` |
 | Um componente, dois tamanhos | `pages/monthly/MonthCalendar.tsx`: *container query* (`@xl:`) troca marcas por nome e valor |

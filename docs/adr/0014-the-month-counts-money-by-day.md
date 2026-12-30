@@ -47,7 +47,9 @@ paid in January but due in December counted as December's, and a payment with no
   Installments are listed by contract. `GET /installments` and `GET /payments` stay in the API.
 - A deposit or a withdrawal recorded on an account by hand is not on the calendar: only bills,
   installments, payments and pending bank lines are.
-- Paying a bill of the house straight from a bank line is still two steps: pay it naming the
-  account, then reconcile.
+- A bank line can be a payment of the wedding, a bill of the house or a plain movement of the
+  account. The three are written down and reconciled in one step. The bill was missing at first
+  and came with the first real statement: a card invoice had nowhere to go (`POST
+  /statement_lines/:id/pay_bill`).
 - The shape of `overdue` changed, so a page loaded before a deploy fails to draw the month
   until it is reloaded. The window is the time between the API and the web deploys.

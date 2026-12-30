@@ -152,6 +152,20 @@ chegava a rodá-los. O `Gemfile.lock` foi atualizado só nas cinco gems com avis
 `bin/bundler-audit` limpo, 357 testes sem falha, RuboCop e Brakeman limpos. O branch
 `claude/crass-security-update` corrigia só a `crass` e deixa de ser necessário.
 
+**Pagar despesa da casa pela linha do banco.** O João importou o extrato do Inter e a linha
+"Pagto cartão crédito" (a fatura) ficou sem saída: só dava para criar pagamento do casamento ou
+movimentação avulsa. Agora a linha tem **"Despesa da casa"**: escolhe uma despesa já cadastrada
+(do mês, do anterior ou do seguinte) ou cadastra uma nova; ela fica paga com a data, o valor e a
+conta do banco, já conciliada (`pay_bill!` em `app/services/statements/reconcile.rb`,
+`PayBillFromLineDialog` em `components/StatementLineDialogs.tsx`). Os outros botões viraram
+"Pagamento do casamento" e "Outra movimentação". Verificado: 367 testes da API, RuboCop, Brakeman
+e auditoria limpos; `typecheck`, `lint`, `test` (59) e `build`. Na `main` desde 29/12/2026,
+com o ok do João. **Não visto no navegador.**
+
+> [!warning] A fatura pode contar duas vezes
+> Se um gasto do casamento foi pago no cartão e registrado como pagamento, ele já conta no mês. A
+> fatura inteira, paga depois, conta de novo a mesma compra.
+
 ### Sessão de 18/12/2026: salário de cada noivo
 
 O João e a Yanis administram o casamento (papel `owner`, "Administra") e cada um quer registrar
@@ -434,13 +448,12 @@ Corrigido em `f438bca`; a execução seguinte passou inteira, API e web.
 
 Do sistema (12/12/2026):
 
-- [ ] **CI da API vermelha na `main` desde 18/12/2026**: a correção das gems foi para a `main`
-  em 29/12/2026, com o ok do João. Conferir no GitHub se a execução ficou verde e fechar este item.
+- [x] **CI da API vermelha na `main` desde 18/12/2026**: a correção das gems foi para a `main`
+  em 29/12/2026 (`5c8eadc`), e a execução no GitHub ficou verde.
 - [ ] **Calendário financeiro: rodar o e2e e olhar a tela**
   ([Estado](#sessão-de-29122026-calendário-financeiro)). API e web sobem em deploys
   separados: o formato de `overdue` mudou, e a tela antiga aberta no navegador precisa ser recarregada.
-- [ ] **Calendário financeiro, o que ficou de fora:** pagar uma despesa da casa direto da linha
-  do banco (são dois passos: pagar informando a conta, depois conciliar); depósitos e retiradas
+- [ ] **Calendário financeiro, o que ficou de fora:** depósitos e retiradas
   lançados à mão não aparecem no calendário; não há mais lista única de parcelas ou de
   pagamentos, nem filtro por conta.
 - [ ] **Deploy na Vercel e no Supabase**: seguir o [passo a passo](deploy-vercel-supabase.md).
