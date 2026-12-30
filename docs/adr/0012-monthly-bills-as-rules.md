@@ -1,6 +1,7 @@
 # 12. Monthly bills are rules; a month only has a row when it differs
 
 - **Status:** accepted
+- **Changed by:** [ADR 0014](0014-the-month-counts-money-by-day.md), on what a month adds up
 - **Date:** 2026-12-14
 
 ## Context

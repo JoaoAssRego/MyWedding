@@ -110,8 +110,9 @@ Payments debit an account, which is what keeps the cash flow projection honest. 
 invested money are never the same number.
 
 `Bill` is an expense outside the wedding (rent, a card invoice), stored as a rule; a
-`BillOccurrence` exists only for a month that differs from it. Together with the installments
-of the month and the couple's income, they make the monthly spending report.
+`BillOccurrence` exists only for a month that differs from it. Together with the payments,
+the open installments and the couple's income, they make the monthly calendar, where money sits
+on the day it moves.
 
 `AuditEvent` records who changed what (append-only, enforced by a trigger). `StatementImport`
 and `StatementLine` hold bank statements and their reconciliation. `Guest` backs the public
@@ -197,6 +198,7 @@ inside Puma. The steps are in
 - [x] Public guest area under `/w/:slug`
 - [x] Investments kept apart from the account that holds them
 - [x] Monthly spending control — recurring bills, wedding installments of the month, income
+- [x] One calendar for the money — payments, installments, bills and bank lines, day by day
 
 Not done yet: a first deploy, the browser check in CI, and a cleanup job for uploads that were
 started and never finished.

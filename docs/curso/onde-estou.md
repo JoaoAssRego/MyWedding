@@ -1,6 +1,6 @@
 ---
 tipo: progresso
-atualizado: 2026-12-18
+atualizado: 2026-12-29
 modulo_atual: 5
 aula_atual: "5.7"
 aliases:
@@ -30,6 +30,12 @@ antes de uma aula, e é reescrita ao final de cada sessão — o histórico fica
 > ([ADR 0013](../adr/0013-income-from-member-salaries.md)). Foi do branch
 > `claude/couple-salaries` para a **`main` em 18/12/2026**, a pedido dele ([Estado](#sessão-de-18122026-salário-de-cada-noivo)).
 >
+> **Em 29/12/2026 o João pediu para juntar pagamentos, extratos e parcelas no controle mensal**,
+> em forma de calendário. Escolheu o exemplo A (mês na grade), e ele foi do branch
+> `claude/unified-payments-calendar-c46bab` para a **`main` em 29/12/2026**, a pedido dele, **sem o
+> teste do navegador** ([Estado](#sessão-de-29122026-calendário-financeiro),
+> [ADR 0014](../adr/0014-the-month-counts-money-by-day.md)).
+>
 > No **aprendizado**, o João segue no **módulo 5 — Rails API e Postgres**: aulas 5.1 a 5.6
 > fechadas (a 5.6 em 06/12), e a [5.7 — teste contra o Postgres](modulo-05/05-7-teste-contra-o-postgres.md)
 > em andamento, [reapontada](modulo-05/05-7-teste-contra-o-postgres.md#reapontada-em-12122026)
@@ -37,6 +43,50 @@ antes de uma aula, e é reescrita ao final de cada sessão — o histórico fica
 > [revisão oral](modulo-05/README.md#revisão-oral-de-fechamento) do módulo.
 
 ## Estado
+
+### Sessão de 29/12/2026: calendário financeiro
+
+O João quer um lugar só para o dinheiro: o que foi pago no mês anterior, o que há para pagar
+agora e o que vem depois, com cada pagamento no seu dia. Antes de programar, pediu três exemplos
+para comparar. Estão no canvas <https://claude.ai/artifact/RW2crkWhCeKvDny5XTSdfv> (privado, da
+conta do João), cada um para computador e celular, clicáveis:
+
+- **A, mês na grade:** calendário clássico, com nome e valor em cada dia e um painel do dia ao lado;
+- **B, três meses:** mês anterior, atual e próximo lado a lado, com a lista do mês embaixo;
+- **C, semanas contínuas:** as semanas correm sem quebra entre os meses, com a faixa "hoje" e o
+  total de cada semana.
+
+O João decidiu: casa **e** casamento no calendário, com filtro; cada linha pendente do extrato
+aparece no dia dela e é conciliada ali; computador e celular.
+
+Escolheu o **A**, mandou **apagar** as telas de Parcelas, Pagamentos e Extratos (os endereços
+antigos levam ao calendário) e manter "Para onde vai o mês", "Próximos doze meses" e "Despesas
+cadastradas" abaixo dele.
+
+**A regra que mudou** ([ADR 0014](../adr/0014-the-month-counts-money-by-day.md)): o mês conta o
+dinheiro no dia em que ele se move. O que foi pago fica no dia do pagamento; o que está em aberto,
+no vencimento. O aluguel de dezembro pago em janeiro conta em janeiro. Gasto avulso passa a contar;
+parcela paga em parte vale só o que falta. O resumo do mês no Painel usa a mesma conta.
+
+O que mudou e onde ([mapa](sistema-implementado.md#calendário-financeiro)): `Reports::Monthly`
+reescrito, sem migration; filtro `posted_on` em `GET /statement_lines`; o e-mail de vencimentos
+aponta para `/mensal`; na web, `lib/calendar.ts` (regras puras) e a pasta `pages/monthly/`; os
+formulários de pagamento, vencimento e conciliação viraram componentes. Pagar uma parcela na
+página do contrato agora abre o formulário ali mesmo.
+
+> [!warning] O que foi e o que não foi verificado
+> - **API, passou:** `bin/rails test` (357 testes, 0 falhas), `bin/rubocop` e `bin/brakeman`
+>   (0 avisos).
+> - **Prova de estragar:** com a despesa contada no mês do vencimento, com os pagamentos fora da
+>   conta e com a parcela contada inteira, os testes do relatório caem; restaurada a regra, passam.
+> - **Web, passou:** `pnpm typecheck`, `pnpm lint`, `pnpm test` (45) e `pnpm build`.
+> - **Ninguém viu a tela:** o `e2e/smoke.mjs` foi reescrito para o calendário e não rodou,
+>   porque o João pediu para deixar o teste do navegador de fora.
+>
+> Os containers da pilha `unified-calendar` ficaram parados, com os volumes.
+
+**Na `main` desde 29/12/2026**, a pedido do João ("Faça o commit e merge com a main"), por avanço
+direto: a `main` não tinha andado desde a criação do branch. Não há migration nesta entrega.
 
 ### Sessão de 18/12/2026: salário de cada noivo
 
@@ -282,6 +332,9 @@ Corrigido em `f438bca`; a execução seguinte passou inteira, API e web.
 
 ## Próximos passos
 
+- **Conferir o calendário financeiro em produção** (29/12, na `main`): abrir o Controle mensal no
+  computador e no celular. O e2e ainda não rodou.
+
 0. **Salário de cada noivo** (18/12, na `main`): o João e a Yanis informam cada um o seu em
    Controle mensal → Renda do mês → Alterar, e confirmam as
    [quatro decisões minhas](#sessão-de-18122026-salário-de-cada-noivo). Conferir em produção
@@ -313,6 +366,13 @@ Corrigido em `f438bca`; a execução seguinte passou inteira, API e web.
 
 Do sistema (12/12/2026):
 
+- [ ] **Calendário financeiro: rodar o e2e e olhar a tela**
+  ([Estado](#sessão-de-29122026-calendário-financeiro)). API e web sobem em deploys
+  separados: o formato de `overdue` mudou, e a tela antiga aberta no navegador precisa ser recarregada.
+- [ ] **Calendário financeiro, o que ficou de fora:** pagar uma despesa da casa direto da linha
+  do banco (são dois passos: pagar informando a conta, depois conciliar); depósitos e retiradas
+  lançados à mão não aparecem no calendário; não há mais lista única de parcelas ou de
+  pagamentos, nem filtro por conta.
 - [ ] **Deploy na Vercel e no Supabase**: seguir o [passo a passo](deploy-vercel-supabase.md).
   Em andamento desde 14/12/2026. Feito: projeto no Supabase (`us-east-2`) e projeto da API na
   Vercel (`https://my-wedding-phi-lyart.vercel.app`), cujo endereço já está em
