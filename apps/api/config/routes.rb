@@ -76,6 +76,7 @@ Rails.application.routes.draw do
           post :ignore
           post :create_entry
           post :create_payment
+          post :pay_bill
         end
       end
 

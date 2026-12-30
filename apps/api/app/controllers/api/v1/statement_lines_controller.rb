@@ -59,6 +59,24 @@ module Api
         render_data(serialize(@line), status: :created)
       end
 
+      # The line is a bill of the house being paid. Either one already
+      # registered, { bill_id:, month: "2027-01" }, or a new one,
+      # { description:, category:, recurrence:, first_due_on: }, whose usual
+      # amount starts as the line's.
+      def pay_bill
+        if params[:bill_id].present?
+          bill = Bill.find(params[:bill_id])
+          month = parse_month_param(:month)
+          raise ApplicationError.new(:invalid_month, "Informe o mês da despesa.", status: :bad_request) if month.nil?
+        else
+          bill = Bill.new(params.permit(:description, :category, :recurrence, :first_due_on))
+          bill.amount_cents = @line.amount_cents.abs
+        end
+
+        Statements::Reconcile.pay_bill!(@line, bill: bill, month: month)
+        render_data(serialize(@line), status: :created)
+      end
+
       private
 
       def set_line

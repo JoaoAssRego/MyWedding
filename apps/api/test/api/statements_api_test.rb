@@ -144,6 +144,100 @@ class StatementsApiTest < ActionDispatch::IntegrationTest
       data.map { |entry| entry.values_at("kind", "amount_cents", "description", "reconciled") }
   end
 
+  def pending_line(amount_cents)
+    api_get "/statement_lines", state: "pending"
+    data.find { |line| line["amount_cents"] == amount_cents }
+  end
+
+  def bill_in(month, id)
+    api_get "/reports/monthly", month: month
+    data["bills"].find { |bill| bill["bill_id"] == id }
+  end
+
+  test "a debit pays a bill of the house, for the bank's amount and day, reconciled in the same step" do
+    upload
+    bill = in_wedding(@wedding) { create_bill(description: "Fatura", amount_cents: 80_00, first_due_on: Date.new(2026, 10, 30)) }
+
+    # The invoice of October, paid in November.
+    api_post "/statement_lines/#{pending_line(-89_90)['id']}/pay_bill", bill_id: bill.id, month: "2026-10"
+    assert_response :created
+    assert_equal "matched", data["state"]
+    entry_id = data["account_entry_id"]
+
+    paid = bill_in("2026-11", bill.id)
+    assert_equal [ "2026-10-01", 89_90, "2026-11-07", "paid", @account.id, 80_00 ],
+      paid.values_at("month", "amount_cents", "paid_on", "status", "account_id", "expected_cents")
+    api_get "/account_entries", account_id: @account.id
+    assert_equal [ [ entry_id, "withdrawal", 89_90, true ] ],
+      data.map { |entry| entry.values_at("id", "kind", "amount_cents", "reconciled") }
+  end
+
+  test "a debit registers the bill nobody had written down, already paid" do
+    upload
+    api_post "/statement_lines/#{pending_line(-89_90)['id']}/pay_bill",
+      description: "Fatura do cartão", category: "card", recurrence: "monthly", first_due_on: "2026-11-10"
+    assert_response :created
+    assert_equal "matched", data["state"]
+
+    api_get "/bills"
+    assert_equal [ [ "Fatura do cartão", "card", 89_90, "2026-11-10" ] ],
+      data.map { |bill| bill.values_at("description", "category", "amount_cents", "first_due_on") }
+    assert_equal "paid", bill_in("2026-11", data.first["id"])["status"]
+  end
+
+  test "a bill that cannot be saved leaves the line pending and nothing behind" do
+    upload
+    line = pending_line(-89_90)
+    api_post "/statement_lines/#{line['id']}/pay_bill", description: "", category: "card", recurrence: "monthly",
+      first_due_on: "2026-11-10"
+    assert_response :unprocessable_content
+
+    bill = in_wedding(@wedding) { create_bill(recurrence: "once", first_due_on: Date.new(2026, 11, 5)) }
+    api_post "/statement_lines/#{line['id']}/pay_bill", bill_id: bill.id, month: "2026-12"
+    assert_response :unprocessable_content
+    assert_equal "not_due", error["code"]
+    api_post "/statement_lines/#{line['id']}/pay_bill", bill_id: bill.id
+    assert_response :bad_request
+
+    assert_equal line["id"], pending_line(-89_90)["id"]
+    api_get "/bills"
+    assert_equal 1, data.size
+  end
+
+  test "a bill marked as paid takes the bank's line; one already paid from an account is refused" do
+    upload
+    bill = in_wedding(@wedding) { create_bill(first_due_on: Date.new(2026, 11, 5)) }
+    api_put "/bills/#{bill.id}/occurrences/2026-11", amount_cents: 90_00, paid_on: "2026-11-05"
+
+    api_post "/statement_lines/#{pending_line(-89_90)['id']}/pay_bill", bill_id: bill.id, month: "2026-11"
+    assert_response :created
+    assert_equal [ 89_90, "2026-11-07" ], bill_in("2026-11", bill.id).values_at("amount_cents", "paid_on")
+
+    api_post "/statement_lines/#{pending_line(-1_000_00)['id']}/pay_bill", bill_id: bill.id, month: "2026-11"
+    assert_response :conflict
+    assert_equal "bill_already_paid", error["code"]
+    assert_equal 89_90, bill_in("2026-11", bill.id)["amount_cents"]
+  end
+
+  test "a credit cannot pay a bill" do
+    upload
+    bill = in_wedding(@wedding) { create_bill(first_due_on: Date.new(2026, 11, 5)) }
+    api_post "/statement_lines/#{pending_line(3_500_00)['id']}/pay_bill", bill_id: bill.id, month: "2026-11"
+
+    assert_response :unprocessable_content
+    assert_equal "invalid_match", error["code"]
+  end
+
+  test "another wedding's bill cannot be paid with the line" do
+    upload
+    other, = create_wedding
+    bill = in_wedding(other) { create_bill(first_due_on: Date.new(2026, 11, 5)) }
+    api_post "/statement_lines/#{pending_line(-89_90)['id']}/pay_bill", bill_id: bill.id, month: "2026-11"
+
+    assert_response :not_found
+    assert_equal 0, in_wedding(other) { BillOccurrence.count }
+  end
+
   test "a credit cannot become a payment" do
     upload
     api_get "/statement_lines", state: "pending"

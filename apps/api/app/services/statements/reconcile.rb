@@ -82,6 +82,32 @@ module Statements
       end
     end
 
+    # The line is a bill of the house being paid (rent, a card invoice): marks
+    # that month of the bill as paid with the bank's date, amount and account,
+    # and ties the line to the withdrawal it makes. A bill not saved yet is
+    # registered along the way, starting in the month it first falls due.
+    def self.pay_bill!(line, bill:, month: nil)
+      ensure_pending!(line)
+      raise ApplicationError.new(:invalid_match, "Só uma saída do extrato pode pagar uma despesa.") unless line.debit?
+
+      ApplicationRecord.transaction(requires_new: true) do
+        bill.save! if bill.new_record?
+        bill.lock!
+        month ||= bill.first_due_on.beginning_of_month
+        # Marked as paid with no account is the same money, now seen by the
+        # bank. Paid from an account already has a withdrawal of its own.
+        if bill.bill_occurrences.find_by(month: month)&.account_entry_id
+          raise ApplicationError.new(:bill_already_paid,
+            "Esta despesa já foi paga por uma conta neste mês. Conciliem a linha com essa retirada, ou desfaçam o pagamento antes.",
+            status: :conflict)
+        end
+
+        occurrence = Bills::Occurrences.set!(bill: bill, month: month, amount_cents: line.amount_cents.abs,
+          paid_on: line.posted_on, account: line.account)
+        match!(line, account_entry: occurrence.account_entry)
+      end
+    end
+
     def self.unmatched_entries(line, kind, range)
       AccountEntry.where(account_id: line.account_id, kind: kind, amount_cents: line.amount_cents.abs, occurred_on: range)
         .where.missing(:statement_line).to_a
