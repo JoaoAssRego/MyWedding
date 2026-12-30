@@ -11,8 +11,6 @@ import {
   Menu,
   Receipt,
   Settings,
-  Store,
-  Target,
   Users,
   Wallet,
   X,
@@ -31,6 +29,8 @@ interface NavItem {
   to: string;
   label: string;
   icon: LucideIcon;
+  /** Another address that belongs to this item, reached from its page and not from the menu. */
+  also?: string;
 }
 
 const NAV: { heading: string; items: NavItem[] }[] = [
@@ -39,14 +39,12 @@ const NAV: { heading: string; items: NavItem[] }[] = [
     items: [
       { to: "/", label: "Painel", icon: LayoutDashboard },
       { to: "/mensal", label: "Controle mensal", icon: Wallet },
-      { to: "/orcamento", label: "Orçamento", icon: Target },
     ],
   },
   {
     heading: "Compromissos",
     items: [
-      { to: "/fornecedores", label: "Fornecedores", icon: Store },
-      { to: "/contratos", label: "Contratos", icon: FileText },
+      { to: "/contratos", label: "Contratos", icon: FileText, also: "/orcamento" },
       { to: "/parcelas", label: "Parcelas", icon: CalendarClock },
     ],
   },
@@ -92,6 +90,7 @@ function Countdown({ days }: { days: number | null }) {
 function Sidebar({ session, onNavigate }: { session: SessionData; onNavigate?: () => void }) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
+  const { pathname } = useLocation();
   const wedding = session.wedding!;
 
   const switchWedding = useApiMutation((weddingId: number) =>
@@ -149,7 +148,9 @@ function Sidebar({ session, onNavigate }: { session: SessionData; onNavigate?: (
                     className={({ isActive }) =>
                       cn(
                         "flex items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors",
-                        isActive ? "bg-accent-soft font-medium text-accent-strong" : "text-ink-soft hover:bg-sunken hover:text-ink",
+                        isActive || (item.also && pathname.startsWith(item.also))
+                          ? "bg-accent-soft font-medium text-accent-strong"
+                          : "text-ink-soft hover:bg-sunken hover:text-ink",
                       )
                     }
                   >

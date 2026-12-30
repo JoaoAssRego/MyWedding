@@ -29,7 +29,6 @@ const PublicWeddingPage = page(() => import("./pages/public/PublicWeddingPage"),
 const SettingsPage = page(() => import("./pages/SettingsPage"), "SettingsPage");
 const StatementDetailPage = page(() => import("./pages/StatementDetailPage"), "StatementDetailPage");
 const StatementsPage = page(() => import("./pages/StatementsPage"), "StatementsPage");
-const VendorsPage = page(() => import("./pages/VendorsPage"), "VendorsPage");
 
 function FullPageSpinner() {
   return (
@@ -81,8 +80,9 @@ export function App() {
           <Route index element={<DashboardPage />} />
           <Route path="/mensal" element={<MonthlyPage />} />
           <Route path="/orcamento" element={<BudgetPage />} />
-          <Route path="/fornecedores" element={<VendorsPage />} />
           <Route path="/contratos" element={<ContractsPage />} />
+          {/* The vendor list became part of the contracts page; old links and bookmarks still work. */}
+          <Route path="/fornecedores" element={<Navigate to="/contratos" replace />} />
           <Route path="/contratos/:id" element={<ContractDetailPage />} />
           <Route path="/parcelas" element={<InstallmentsPage />} />
           <Route path="/pagamentos" element={<PaymentsPage />} />

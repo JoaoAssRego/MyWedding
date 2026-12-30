@@ -85,6 +85,8 @@ export interface Vendor {
   email: string | null;
   document: string | null;
   notes: string | null;
+  /** What the vendor asked, before a contract. Never part of what is committed. */
+  quoted_cents: number | null;
 }
 
 export type InstallmentStatus = "pending" | "partial" | "paid" | "overdue";

@@ -1,5 +1,6 @@
-import { Pencil, Plus, Target, Trash2 } from "lucide-react";
+import { ArrowLeft, Pencil, Plus, Target, Trash2 } from "lucide-react";
 import { useState, type FormEvent } from "react";
+import { Link } from "react-router";
 import { Money } from "@/components/domain";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog, Modal, ModalActions } from "@/components/ui/dialog";
@@ -174,7 +175,7 @@ function CategoryCard({
         <ul className="border-t border-line">
           {lines.map((line) => (
             <li key={line.id} className="flex items-center gap-3 border-b border-line px-5 py-2.5 text-sm last:border-b-0">
-              <span className="min-w-0 flex-1 truncate">{line.description}</span>
+              <span className="min-w-0 flex-1 break-words">{line.description}</span>
               <Money cents={line.planned_cents} className="text-ink-soft" />
               <Button variant="ghost" size="icon" aria-label={`Editar ${line.description}`} onClick={() => onEditLine(line)}>
                 <Pencil />
@@ -206,9 +207,12 @@ export function BudgetPage() {
 
   return (
     <>
+      <Link to="/contratos" className="mb-4 inline-flex items-center gap-1.5 text-sm text-ink-soft hover:text-accent">
+        <ArrowLeft className="size-4" /> Contratos
+      </Link>
       <PageHeader
         title="Orçamento"
-        description="O que vocês pretendem gastar em cada categoria, ao lado do que já foi contratado e do que já foi pago."
+        description="O que vocês pretendem gastar em cada categoria, com ou sem contrato, ao lado do que já foi comprometido e pago."
         actions={
           <>
             <Button variant="secondary" onClick={() => setCategoryDialog({})}>
@@ -263,7 +267,7 @@ export function BudgetPage() {
                       setDeleting({
                         path: `/categories/${row.category_id}`,
                         title: `Excluir ${row.name}?`,
-                        text: "As linhas de orçamento desta categoria são excluídas junto. Uma categoria com contratos, fornecedores ou pagamentos não pode ser excluída.",
+                        text: "As linhas do orçamento desta categoria são excluídas junto. Fornecedores e gastos avulsos ficam sem categoria. Uma categoria com contratos não pode ser excluída.",
                       })
                     }
                     onDeleteLine={(line) =>

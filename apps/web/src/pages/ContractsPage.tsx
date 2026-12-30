@@ -1,234 +1,155 @@
-import { FileText, Plus, X } from "lucide-react";
-import { useState, type FormEvent } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router";
-import { initialSchedule, ScheduleEditor, schedulePayload, scheduleProblem } from "@/components/ScheduleEditor";
+import type { UseQueryResult } from "@tanstack/react-query";
+import { FileText, Plus, Target } from "lucide-react";
+import { useState } from "react";
+import { Link } from "react-router";
+import { ContractCard } from "@/components/ContractCard";
+import { NewContractDialog, type ContractStart } from "@/components/NewContractDialog";
+import { Uncontracted } from "@/components/Uncontracted";
 import { Button } from "@/components/ui/button";
-import { Modal, ModalActions } from "@/components/ui/dialog";
-import { Field, FormError, Input, MoneyInput, Select, Textarea, useMoneyField } from "@/components/ui/form";
-import { Badge, Card, EmptyState, PageHeader, ProgressBar, QueryState, Stat, Table, Td, Th, Tr } from "@/components/ui/layout";
-import { api, fieldError } from "@/lib/api";
-import { formatShortDate, todayISO } from "@/lib/dates";
+import { ConfirmDialog } from "@/components/ui/dialog";
+import { Card, EmptyState, PageHeader, QueryState } from "@/components/ui/layout";
+import { VendorDialog } from "@/components/VendorDialog";
+import { api } from "@/lib/api";
+import { byNextDue } from "@/lib/contracts";
 import { useApiMutation, useApiQuery } from "@/lib/hooks";
-import { formatCents, percentOf } from "@/lib/money";
-import type { Category, Contract, Vendor } from "@/lib/types";
+import { formatCents } from "@/lib/money";
+import type { BudgetLine, BudgetReport, Category, Contract, Vendor } from "@/lib/types";
+import { uncontracted } from "@/lib/vendors";
 
-function NewContractDialog({ vendors, categories, vendorId, onClose }: { vendors: Vendor[]; categories: Category[]; vendorId?: number; onClose: () => void }) {
-  const navigate = useNavigate();
-  const firstVendor = vendors.find((vendor) => vendor.id === vendorId) ?? vendors[0];
-  const [vendor, setVendor] = useState(String(firstVendor?.id ?? ""));
-  const [category, setCategory] = useState(String(firstVendor?.category_id ?? categories[0]?.id ?? ""));
-  const [description, setDescription] = useState("");
-  const [signedOn, setSignedOn] = useState(todayISO());
-  const [notes, setNotes] = useState("");
-  const total = useMoneyField();
-  const [schedule, setSchedule] = useState(() => initialSchedule(todayISO()));
-
-  const create = useApiMutation(
-    () =>
-      api.post<Contract>("/contracts", {
-        vendor_id: Number(vendor),
-        category_id: Number(category),
-        description,
-        total_cents: total.cents,
-        signed_on: signedOn || null,
-        notes: notes || null,
-        schedule: schedulePayload(schedule, total.cents),
-      }),
-    { toastError: false, success: "Contrato criado.", onSuccess: (contract) => navigate(`/contratos/${contract.id}`) },
-  );
-
-  function chooseVendor(id: string) {
-    setVendor(id);
-    // A vendor usually belongs to one category: suggest it.
-    const chosen = vendors.find((item) => String(item.id) === id);
-    if (chosen?.category_id) setCategory(String(chosen.category_id));
-  }
-
-  function submit(event: FormEvent) {
-    event.preventDefault();
-    create.mutate();
-  }
-
-  const problem = scheduleProblem(schedule, total.cents);
-
-  return (
-    <Modal open onOpenChange={onClose} title="Novo contrato" description="O que foi fechado com um fornecedor, e como será pago." size="lg">
-      <form onSubmit={submit} className="space-y-4">
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Fornecedor" error={fieldError(create.error, "vendor", "vendor_id")}>
-            <Select required value={vendor} onChange={(event) => chooseVendor(event.target.value)}>
-              {vendors.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.name}
-                </option>
-              ))}
-            </Select>
-          </Field>
-          <Field label="Categoria" error={fieldError(create.error, "category", "category_id")}>
-            <Select required value={category} onChange={(event) => setCategory(event.target.value)}>
-              {categories.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.name}
-                </option>
-              ))}
-            </Select>
-          </Field>
-        </div>
-        <Field label="O que foi contratado" error={fieldError(create.error, "description")}>
-          <Input required maxLength={200} placeholder="Jantar para 120 convidados" value={description} onChange={(event) => setDescription(event.target.value)} />
-        </Field>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Valor total" error={fieldError(create.error, "total_cents")}>
-            <MoneyInput required value={total.text} onChange={total.setText} />
-          </Field>
-          <Field label="Assinado em" optional>
-            <Input type="date" value={signedOn} onChange={(event) => setSignedOn(event.target.value)} />
-          </Field>
-        </div>
-        <ScheduleEditor state={schedule} onChange={setSchedule} totalCents={total.cents} />
-        <Field label="Observações" optional>
-          <Textarea maxLength={5000} value={notes} onChange={(event) => setNotes(event.target.value)} />
-        </Field>
-        <FormError error={create.error} />
-        <ModalActions>
-          <Button variant="secondary" onClick={onClose}>
-            Cancelar
-          </Button>
-          <Button type="submit" disabled={create.isPending || problem !== null}>
-            Criar contrato
-          </Button>
-        </ModalActions>
-      </form>
-    </Modal>
-  );
+function summary(contracts: Contract[]): string {
+  const total = contracts.reduce((sum, contract) => sum + contract.total_cents, 0);
+  const left = contracts.reduce((sum, contract) => sum + contract.outstanding_cents, 0);
+  const count = `${contracts.length} ${contracts.length === 1 ? "contrato" : "contratos"}`;
+  return `${count}, ${formatCents(total)} no total. ${left > 0 ? `Faltam pagar ${formatCents(left)}.` : "Tudo pago."}`;
 }
 
 export function ContractsPage() {
-  const [search, setSearch] = useSearchParams();
-  const vendorId = search.get("vendor_id") ? Number(search.get("vendor_id")) : undefined;
-
-  const contracts = useApiQuery<Contract[]>(["contracts"], "/contracts", { vendor_id: vendorId });
+  const contracts = useApiQuery<Contract[]>(["contracts"], "/contracts");
   const vendors = useApiQuery<Vendor[]>(["vendors"], "/vendors");
   const categories = useApiQuery<Category[]>(["categories"], "/categories");
-  const [creating, setCreating] = useState(false);
+  const lines = useApiQuery<BudgetLine[]>(["budget_lines"], "/budget_lines");
+  const report = useApiQuery<BudgetReport>(["reports", "budget"], "/reports/budget");
 
+  const [contractDialog, setContractDialog] = useState<ContractStart | null>(null);
+  const [vendorDialog, setVendorDialog] = useState<{ record?: Vendor } | null>(null);
+  const [deleting, setDeleting] = useState<Vendor | null>(null);
+  const remove = useApiMutation((vendor: Vendor) => api.delete(`/vendors/${vendor.id}`), {
+    success: "Fornecedor excluído.",
+    onSuccess: () => setDeleting(null),
+  });
+
+  // The page is one picture made of five reads. Until all of them are in, show
+  // the one that failed or is loading: a missing list must not look like an empty one.
+  const queries: UseQueryResult<unknown>[] = [contracts, vendors, categories, lines, report];
+  const missing = queries.filter((query) => query.data === undefined);
+  const blocking = missing.find((query) => query.isError) ?? missing[0];
+
+  const contractList = contracts.data ?? [];
   const vendorList = vendors.data ?? [];
   const categoryList = categories.data ?? [];
-  const canCreate = vendorList.length > 0 && categoryList.length > 0;
-  const filteredVendor = vendorList.find((vendor) => vendor.id === vendorId);
+  const rows = report.data?.categories ?? [];
+  const canCreateContract = categoryList.length > 0 && vendorList.length > 0;
+  const groups = uncontracted(rows, vendorList, contractList);
+
+  function emptyState() {
+    if (categoryList.length === 0) {
+      return {
+        description: "Um contrato pertence a uma categoria do orçamento, como Buffet ou Fotografia. Comecem criando a primeira.",
+        action: (
+          <Button asChild>
+            <Link to="/orcamento">Montar o orçamento</Link>
+          </Button>
+        ),
+      };
+    }
+    if (vendorList.length === 0) {
+      return {
+        description: "Quando fecharem com alguém, cadastrem o fornecedor e lancem o contrato com as parcelas.",
+        action: (
+          <Button onClick={() => setVendorDialog({})}>
+            <Plus /> Cadastrar fornecedor
+          </Button>
+        ),
+      };
+    }
+    return {
+      description: "Quando fecharem com um fornecedor, lancem aqui o valor, as parcelas e os vencimentos.",
+      action: (
+        <Button onClick={() => setContractDialog({})}>
+          <Plus /> Lançar o primeiro contrato
+        </Button>
+      ),
+    };
+  }
 
   return (
     <>
       <PageHeader
         title="Contratos"
-        description="Cada contrato tem um total e um plano de parcelas. O que já foi pago vem dos pagamentos alocados às parcelas."
+        description={blocking || contractList.length === 0 ? "O que foi fechado com cada fornecedor, e quanto falta pagar." : summary(contractList)}
         actions={
-          <Button disabled={!canCreate} onClick={() => setCreating(true)}>
-            <Plus /> Novo contrato
-          </Button>
+          <>
+            <Button asChild variant="secondary">
+              <Link to="/orcamento">
+                <Target /> Editar orçamento
+              </Link>
+            </Button>
+            <Button variant="secondary" disabled={categories.data === undefined} onClick={() => setVendorDialog({})}>
+              <Plus /> Fornecedor
+            </Button>
+            <Button disabled={!canCreateContract} onClick={() => setContractDialog({})}>
+              <Plus /> Novo contrato
+            </Button>
+          </>
         }
       />
 
-      {vendors.data && categories.data && !canCreate && (
-        <Card className="mb-5 px-5 py-4 text-sm text-ink-soft">
-          Um contrato precisa de um fornecedor e de uma categoria. Cadastrem primeiro{" "}
-          {categoryList.length === 0 && (
-            <Link to="/orcamento" className="font-medium text-accent hover:underline">
-              uma categoria no orçamento
-            </Link>
-          )}
-          {categoryList.length === 0 && vendorList.length === 0 && " e "}
-          {vendorList.length === 0 && (
-            <Link to="/fornecedores" className="font-medium text-accent hover:underline">
-              um fornecedor
-            </Link>
-          )}
-          .
-        </Card>
-      )}
-
-      {filteredVendor && (
-        <p className="mb-4 flex items-center gap-2 text-sm text-ink-soft">
-          Mostrando só os contratos de <Badge tone="accent">{filteredVendor.name}</Badge>
-          <Button variant="ghost" size="sm" onClick={() => setSearch({})}>
-            <X /> Limpar filtro
-          </Button>
-        </p>
-      )}
-
-      <QueryState query={contracts}>
-        {(list) => {
-          if (list.length === 0) {
-            return (
-              <Card>
-                <EmptyState
-                  icon={FileText}
-                  title="Nenhum contrato ainda"
-                  description="Lancem aqui o que já foi fechado: buffet, fotógrafo, espaço. As parcelas entram na projeção de caixa do painel."
-                  action={
-                    canCreate && (
-                      <Button onClick={() => setCreating(true)}>
-                        <Plus /> Lançar o primeiro contrato
-                      </Button>
-                    )
-                  }
+      {blocking ? (
+        <QueryState query={blocking}>{() => null}</QueryState>
+      ) : (
+        <div className="space-y-6">
+          {contractList.length === 0 ? (
+            <Card>
+              <EmptyState icon={FileText} title="Nenhum contrato ainda" {...emptyState()} />
+            </Card>
+          ) : (
+            <div className="grid gap-5 lg:grid-cols-2">
+              {byNextDue(contractList).map((contract) => (
+                <ContractCard
+                  key={contract.id}
+                  contract={contract}
+                  vendor={vendorList.find((vendor) => vendor.id === contract.vendor_id)}
+                  row={rows.find((row) => row.category_id === contract.category_id)}
+                  onEditVendor={(vendor) => setVendorDialog({ record: vendor })}
                 />
-              </Card>
-            );
-          }
-          const total = list.reduce((sum, contract) => sum + contract.total_cents, 0);
-          const paid = list.reduce((sum, contract) => sum + contract.paid_cents, 0);
-          return (
-            <div className="space-y-5">
-              <Card className="grid grid-cols-1 gap-5 px-5 py-5 sm:grid-cols-3">
-                <Stat label="Contratado" value={formatCents(total)} hint={`${list.length} ${list.length === 1 ? "contrato" : "contratos"}`} />
-                <Stat label="Pago" value={formatCents(paid)} hint={`${Math.round(percentOf(paid, total))}% do contratado`} />
-                <Stat label="Falta pagar" value={formatCents(total - paid)} />
-              </Card>
-              <Card>
-                <Table>
-                  <thead>
-                    <tr>
-                      <Th>Contrato</Th>
-                      <Th>Categoria</Th>
-                      <Th numeric>Total</Th>
-                      <Th className="min-w-40">Pago</Th>
-                      <Th numeric>Falta</Th>
-                      <Th>Próximo vencimento</Th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {list.map((contract) => (
-                      <Tr key={contract.id}>
-                        <Td>
-                          <Link to={`/contratos/${contract.id}`} className="font-medium hover:text-accent hover:underline">
-                            {contract.vendor_name}
-                          </Link>
-                          <span className="block text-xs text-ink-soft">{contract.description}</span>
-                        </Td>
-                        <Td>{contract.category_name}</Td>
-                        <Td numeric>{formatCents(contract.total_cents)}</Td>
-                        <Td>
-                          <span className="tabular text-xs text-ink-soft">{formatCents(contract.paid_cents)}</span>
-                          <ProgressBar className="mt-1" percent={percentOf(contract.paid_cents, contract.total_cents)} tone="positive" />
-                        </Td>
-                        <Td numeric className="font-medium">
-                          {formatCents(contract.outstanding_cents)}
-                        </Td>
-                        <Td className="whitespace-nowrap">
-                          {contract.next_due_on ? formatShortDate(contract.next_due_on) : <Badge tone="positive">Quitado</Badge>}
-                        </Td>
-                      </Tr>
-                    ))}
-                  </tbody>
-                </Table>
-              </Card>
+              ))}
             </div>
-          );
-        }}
-      </QueryState>
+          )}
+          {groups.length > 0 && (
+            <Uncontracted
+              groups={groups}
+              lines={lines.data ?? []}
+              canSign={canCreateContract}
+              onSign={(vendor, categoryId) => setContractDialog({ vendorId: vendor.id, categoryId, totalCents: vendor.quoted_cents })}
+              onEdit={(vendor) => setVendorDialog({ record: vendor })}
+              onDelete={setDeleting}
+            />
+          )}
+        </div>
+      )}
 
-      {creating && <NewContractDialog vendors={vendorList} categories={categoryList} vendorId={vendorId} onClose={() => setCreating(false)} />}
+      {vendorDialog && <VendorDialog editing={vendorDialog} categories={categoryList} onClose={() => setVendorDialog(null)} />}
+      {contractDialog && (
+        <NewContractDialog start={contractDialog} vendors={vendorList} categories={categoryList} onClose={() => setContractDialog(null)} />
+      )}
+      <ConfirmDialog
+        open={deleting !== null}
+        onOpenChange={() => setDeleting(null)}
+        title={`Excluir ${deleting?.name ?? ""}?`}
+        description="Pagamentos avulsos feitos a este fornecedor continuam registrados, sem o nome dele."
+        pending={remove.isPending}
+        onConfirm={() => deleting && remove.mutate(deleting)}
+      />
     </>
   );
 }

@@ -123,6 +123,59 @@ async function newCouple(browser) {
   await shot(page, "02-contract");
   const contractUrl = page.url();
 
+  await check("a vendor registered with a quote opens the contract form already filled in", async () => {
+    // The old address of the vendor list leads to the page that took it in.
+    await page.goto(`${BASE}/fornecedores`);
+    await page.getByRole("heading", { name: "Contratos", level: 1 }).waitFor();
+    await page.getByRole("button", { name: "Fornecedor", exact: true }).click();
+    let dialog = page.getByRole("dialog");
+    await dialog.getByLabel("Nome").fill("Doces da Vila");
+    await dialog.getByLabel("Categoria").selectOption({ label: "Buffet" });
+    // R$ 10.000 planned, R$ 9.000 contracted: this quote is R$ 200 over what is left.
+    await dialog.getByLabel(/Valor cotado/).fill("1200");
+    await dialog.getByRole("button", { name: "Salvar" }).click();
+    await page.getByText("Fornecedor cadastrado.").waitFor();
+    await page.getByText(/R\$\s200,00 acima do que resta/).waitFor();
+    // The contract signed above has its card, with the next installment and the way to pay it.
+    const card = page.getByRole("article", { name: "Sabores da Serra: Jantar para 100 convidados" });
+    await card.getByText("0 de 3 parcelas pagas").waitFor();
+    await card.getByText(/R\$\s3\.000,00 da 1ª parcela/).waitFor();
+    await card.getByRole("link", { name: "Pagar a 1ª parcela de Sabores da Serra" }).waitFor();
+    await shot(page, "02b-contracts");
+    await page.getByRole("button", { name: "Fechar contrato com Doces da Vila" }).click();
+    dialog = page.getByRole("dialog");
+    const total = await dialog.getByLabel("Valor total").inputValue();
+    if (total !== "1.200,00") throw new Error(`expected the quote as the total, got "${total}"`);
+    const vendor = await dialog.getByLabel("Fornecedor").locator("option:checked").textContent();
+    if (vendor !== "Doces da Vila") throw new Error(`expected the vendor to be chosen, got "${vendor}"`);
+    await dialog.getByRole("button", { name: "Cancelar" }).click();
+    const report = await api(page, "GET", "/reports/budget");
+    if (report.totals.committed_cents !== 900000) throw new Error(`a quote changed what is committed: ${report.totals.committed_cents}`);
+    await page.goto(contractUrl);
+  });
+
+  await check("something budgeted without a contract is listed as such, and is edited on the budget page", async () => {
+    await page.goto(`${BASE}/contratos`);
+    await page.getByRole("link", { name: "Editar orçamento" }).click();
+    await page.getByRole("heading", { name: "Orçamento", level: 1 }).waitFor();
+    await page.getByRole("button", { name: "Categoria", exact: true }).click();
+    await page.getByRole("dialog").getByLabel("Nome").fill("Trajes");
+    await page.getByRole("dialog").getByRole("button", { name: "Salvar" }).click();
+    await page.getByRole("heading", { name: "Trajes" }).waitFor();
+    await page.getByRole("button", { name: "Linha do orçamento" }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByLabel("Categoria").selectOption({ label: "Trajes" });
+    await dialog.getByLabel("Descrição").fill("Vestido e terno");
+    await dialog.getByLabel("Quanto pretendem gastar").fill("7000");
+    await dialog.getByRole("button", { name: "Salvar" }).click();
+    await page.getByText("Linha adicionada.").waitFor();
+    await page.getByRole("main").getByRole("link", { name: "Contratos" }).click();
+    await page.getByRole("heading", { name: "Trajes" }).waitFor();
+    await page.getByText("Vestido e terno").waitFor();
+    await page.getByText(/^R\$\s7\.000,00 orçados$/).waitFor();
+    await page.goto(contractUrl);
+  });
+
   await check("paying the first installment from its row marks it as paid", async () => {
     await page.getByRole("link", { name: "Pagar" }).first().click();
     const dialog = page.getByRole("dialog");
@@ -297,9 +350,8 @@ async function demoWedding(browser) {
   const screens = [
     ["/", "Painel"],
     ["/mensal", "Controle mensal"],
-    ["/orcamento", "Orçamento"],
-    ["/fornecedores", "Fornecedores"],
     ["/contratos", "Contratos"],
+    ["/orcamento", "Orçamento"],
     contracts[0] && [`/contratos/${contracts[0].id}`, contracts[0].vendor_name],
     ["/parcelas", "Parcelas"],
     ["/pagamentos", "Pagamentos"],
@@ -328,6 +380,8 @@ async function demoWedding(browser) {
   for (const [path, heading, name] of [
     ["/", "Painel", "painel"],
     ["/mensal", "Controle mensal", "mensal"],
+    ["/contratos", "Contratos", "contratos"],
+    ["/orcamento", "Orçamento", "orcamento"],
   ]) {
     await check(`${path} fits a phone without horizontal scroll`, async () => {
       await page.goto(`${BASE}${path}`);

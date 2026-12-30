@@ -98,6 +98,7 @@ const FIELDS: Record<string, string> = {
   period_start: "Início do período",
   phone: "Telefone",
   planned_cents: "Valor orçado",
+  quoted_cents: "Valor cotado",
   recurrence: "Repete",
   responded_at: "Respondeu em",
   rsvp_status: "Resposta",
