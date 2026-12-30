@@ -97,7 +97,7 @@ Verificado em 29/12/2026:
 **Merge com o calendário financeiro.** A `main` andou no meio da entrega: a outra sessão do dia
 (logo abaixo) apagou a tela de Pagamentos, para onde o "Pagar" da ficha levava. Agora ele abre o
 formulário na própria página, como no detalhe do contrato. As duas sessões tinham criado um ADR
-0014; o desta virou 0015. Com tudo junto: `bin/rails test` → `361 runs, 1326 assertions,
+0014; o desta virou 0015. Com tudo junto, e com as gems atualizadas pela outra sessão: `bin/rails test` → `361 runs, 1326 assertions,
 0 failures`; RuboCop e Brakeman limpos; `pnpm typecheck`, `lint`, `test` (59) e `build` passando.
 
 ### Sessão de 29/12/2026: calendário financeiro
@@ -143,6 +143,14 @@ página do contrato agora abre o formulário ali mesmo.
 
 **Na `main` desde 29/12/2026**, a pedido do João ("Faça o commit e merge com a main"), por avanço
 direto: a `main` não tinha andado desde a criação do branch. Não há migration nesta entrega.
+Depois do envio (commit `ca091b9`), os dois deploys da Vercel concluíram e a API responde.
+
+**CI da API vermelha, e a correção.** A `main` falha na etapa "Gem audit" desde 18/12/2026: saem
+avisos de segurança novos para gems que não mudaram. Como a etapa vem antes dos testes, a CI nem
+chegava a rodá-los. O `Gemfile.lock` foi atualizado só nas cinco gems com aviso: `nokogiri`
+1.20.0, `action_text-trix` 2.1.21, `bootsnap` 1.27.1, `rdoc` 8.2.0 e `crass` 1.0.10. Com elas,
+`bin/bundler-audit` limpo, 357 testes sem falha, RuboCop e Brakeman limpos. O branch
+`claude/crass-security-update` corrigia só a `crass` e deixa de ser necessário.
 
 ### Sessão de 18/12/2026: salário de cada noivo
 
@@ -426,6 +434,8 @@ Corrigido em `f438bca`; a execução seguinte passou inteira, API e web.
 
 Do sistema (12/12/2026):
 
+- [ ] **CI da API vermelha na `main` desde 18/12/2026**: a correção das gems foi para a `main`
+  em 29/12/2026, com o ok do João. Conferir no GitHub se a execução ficou verde e fechar este item.
 - [ ] **Calendário financeiro: rodar o e2e e olhar a tela**
   ([Estado](#sessão-de-29122026-calendário-financeiro)). API e web sobem em deploys
   separados: o formato de `overdue` mudou, e a tela antiga aberta no navegador precisa ser recarregada.
