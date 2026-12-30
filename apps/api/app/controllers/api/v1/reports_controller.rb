@@ -11,8 +11,8 @@ module Api
         render_data(Serialize.cash_flow(::Reports::CashFlow.call(wedding: Current.wedding)))
       end
 
-      # GET /reports/monthly?month=2027-01 — the month's bills and installments,
-      # expected against paid. Without a month, the current one.
+      # GET /reports/monthly?month=2027-01 — the month's money by day: what was
+      # paid in it and what is open and due in it. Without a month, the current one.
       def monthly
         month = parse_month_param(:month) || Date.current.beginning_of_month
         render_data(Serialize.monthly(::Reports::Monthly.call(wedding: Current.wedding, month: month)))

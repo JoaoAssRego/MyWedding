@@ -3,11 +3,14 @@ module Api
     class StatementLinesController < BaseController
       before_action :set_line, except: :index
 
-      # GET /statement_lines?statement_import_id=&account_id=&state=pending|matched|ignored
+      # GET /statement_lines?statement_import_id=&account_id=&posted_on=&state=pending|matched|ignored
       def index
         lines = StatementLine.order(:posted_on, :id)
         lines = lines.where(statement_import_id: params[:statement_import_id]) if params[:statement_import_id].present?
         lines = lines.where(account_id: params[:account_id]) if params[:account_id].present?
+        if (day = parse_date_param(:posted_on))
+          lines = lines.where(posted_on: day)
+        end
         lines = filter_by_state(lines, params[:state])
         page, meta = paginate(lines)
 

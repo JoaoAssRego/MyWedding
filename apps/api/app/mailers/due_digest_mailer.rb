@@ -8,7 +8,7 @@ class DueDigestMailer < ApplicationMailer
     @today = today
     @overdue = installments.select { |installment| installment.due_on < today }
     @upcoming = installments - @overdue
-    @url = web_url("/parcelas")
+    @url = web_url("/mensal")
 
     mail to: user.email, subject: subject_line
   end

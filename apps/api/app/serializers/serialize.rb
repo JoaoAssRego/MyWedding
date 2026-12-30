@@ -179,11 +179,13 @@ module Serialize
     {
       month: report[:month], today: today, income_cents: report[:income_cents],
       totals: report[:totals], categories: report[:categories], overdue: report[:overdue],
-      outlook: report[:outlook],
+      pending_lines: report[:pending_lines], outlook: report[:outlook],
       bills: report[:bills].map { |item| bill_item(item, today: today) },
       installments: report[:installments].map do |installment|
         installment(installment, today: today, with_contract: true)
-      end
+      end,
+      payments: report[:payments].map { |payment| payment(payment) },
+      statement_lines: report[:statement_lines].map { |line| statement_line(line) }
     }
   end
 

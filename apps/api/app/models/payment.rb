@@ -25,6 +25,12 @@ class Payment < ApplicationRecord
   validates :notes, length: { maximum: 5000 }
   validate :optional_references_belong_to_wedding
 
+  # Everything Serialize.payment reads, loaded at once.
+  scope :with_details, lambda {
+    includes(:account, :vendor, :category, :statement_line,
+      payment_allocations: { installment: { contract: :vendor } })
+  }
+
   def allocated_cents
     payment_allocations.sum(&:amount_cents)
   end

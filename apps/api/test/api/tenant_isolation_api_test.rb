@@ -133,6 +133,10 @@ class TenantIsolationApiTest < ActionDispatch::IntegrationTest
     assert_response :ok
     assert_empty data["bills"]
     assert_empty data["installments"]
+    assert_empty data["payments"]
+    assert_empty data["statement_lines"]
+    assert_empty data["overdue"]
+    assert_equal 0, data["pending_lines"]["count"]
     assert_equal 0, data["totals"]["expected_cents"]
   end
 end
