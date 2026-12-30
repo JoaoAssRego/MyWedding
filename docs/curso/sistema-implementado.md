@@ -299,3 +299,6 @@ Cada um destes é uma aula pronta.
   tabela larga do sistema; só apareceu porque o teste de celular passou a abrir mais uma tela.
 - **`capitalize` do CSS em português.** "Dezembro De 2026": a propriedade põe maiúscula em
   toda palavra. Trocado por `first-letter:uppercase`.
+- **"Nenhuma gem mudou" não dispensa o `bundler-audit`** (18 e 29/12/2026). A CI da `main` caiu
+  nele sem o `Gemfile.lock` ter mudado: o que a auditoria confere é o lock **contra um banco de
+  avisos que muda todo dia**. Ela roda sempre, junto dos testes.
