@@ -13,12 +13,14 @@ tags:
 Em 12/12/2026 o Claude implementou o roadmap inteiro do [README](../../README.md#roadmap), a
 pedido do João ([mudança de rota](00-plano-de-estudos.md#mudança-de-rota-12122026)). Esta nota
 é a ponte entre o código e o curso: para cada módulo, **onde está o exemplo** que a aula vai
-ler, estragar e estender. As decisões e os motivos estão nos [ADRs](../adr/), de 0002 a 0013.
+ler, estragar e estender. As decisões e os motivos estão nos [ADRs](../adr/), de 0002 a 0014.
 
 Em 14/12/2026 entraram duas coisas pedidas pelo João: **investimento separado da conta** e o
 **controle mensal** de gastos. Estão na seção [Contas, investimentos e controle mensal](#contas-investimentos-e-controle-mensal).
 Em 18/12/2026 a renda do controle mensal passou a ser **o salário de cada noivo mais as outras
 rendas** ([ADR 0013](../adr/0013-income-from-member-salaries.md)), na mesma seção.
+Em 29/12/2026 Contratos e Fornecedores viraram **uma página só, com o contrato no centro**, e o
+fornecedor ganhou um valor cotado ([ADR 0014](../adr/0014-one-page-for-budget-vendors-and-contracts.md)).
 
 > [!tip] Como subir
 > `docker compose up -d`, depois `pnpm --dir apps/web dev`. O passo a passo, os comandos de
@@ -79,6 +81,8 @@ Caminhos a partir de `apps/web/src/`.
 | Conceito | Onde ler |
 |---|---|
 | Componente, props, estado | `pages/BudgetPage.tsx` (lista, diálogo de criar/editar, confirmação de excluir) |
+| Página que junta várias leituras | `pages/ContractsPage.tsx`: cinco consultas, e a tela espera todas; lista que falhou aparece como erro, nunca como vazia |
+| Regra pura fora do componente | `lib/contracts.ts` (próxima parcela, atraso, ordem) e `lib/vendors.ts` (o que não tem contrato, cotação × orçado), com testes; `components/ContractCard.tsx` só desenha |
 | O único lugar que chama `fetch` | `lib/api.ts` |
 | Os tipos da API, escritos à mão | `lib/types.ts`, contra o `serialize.rb` |
 | TanStack Query: leitura e escrita | `lib/hooks.ts` (`useApiQuery`, `useApiMutation`, `useSession`) |

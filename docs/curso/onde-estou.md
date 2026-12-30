@@ -1,6 +1,6 @@
 ---
 tipo: progresso
-atualizado: 2026-12-18
+atualizado: 2026-12-29
 modulo_atual: 5
 aula_atual: "5.7"
 aliases:
@@ -30,6 +30,12 @@ antes de uma aula, e é reescrita ao final de cada sessão — o histórico fica
 > ([ADR 0013](../adr/0013-income-from-member-salaries.md)). Foi do branch
 > `claude/couple-salaries` para a **`main` em 18/12/2026**, a pedido dele ([Estado](#sessão-de-18122026-salário-de-cada-noivo)).
 >
+> **Em 29/12/2026 o João pediu para juntar Orçamento, Fornecedores e Contratos.** Ficou a página
+> **Contratos**, com uma ficha por contrato, e um botão "Editar orçamento"
+> ([ADR 0014](../adr/0014-one-page-for-budget-vendors-and-contracts.md)). Foi do branch
+> `claude/budget-suppliers-integration-9535fc` para a **`main` em 29/12/2026**, a pedido dele,
+> **sem teste no navegador** ([Estado](#sessão-de-29122026-contratos-no-centro)).
+>
 > No **aprendizado**, o João segue no **módulo 5 — Rails API e Postgres**: aulas 5.1 a 5.6
 > fechadas (a 5.6 em 06/12), e a [5.7 — teste contra o Postgres](modulo-05/05-7-teste-contra-o-postgres.md)
 > em andamento, [reapontada](modulo-05/05-7-teste-contra-o-postgres.md#reapontada-em-12122026)
@@ -37,6 +43,50 @@ antes de uma aula, e é reescrita ao final de cada sessão — o histórico fica
 > [revisão oral](modulo-05/README.md#revisão-oral-de-fechamento) do módulo.
 
 ## Estado
+
+### Sessão de 29/12/2026: contratos no centro
+
+O pedido começou como "juntar Orçamento + Fornecedores", e Contratos entrou no meio. A primeira
+versão, tudo por categoria, chegou a ser implementada. O João pediu então três designs, não
+gostou de nenhum ("faça o foco principal dessa página ser o contrato") e, na segunda rodada,
+escolheu o **D, fichas de contrato** ([canvas](https://claude.ai/artifact/HJi8EX78VD4ctFk8fKmWqP)).
+
+O que ele decidiu:
+
+- cada fornecedor tem um **valor cotado** opcional;
+- a página tem o **contrato no centro**, e o orçamento fica atrás de um botão;
+- **coisas podem ser orçadas e nunca virar contrato**: isso não é pendência, e a tela não cobra.
+
+Como ficou:
+
+- **`/contratos`**: uma ficha por contrato, a que vence primeiro na frente, com contato, total,
+  barra dividida em parcelas, próximo pagamento com "Pagar" e a situação da categoria. Embaixo,
+  "Sem contrato": categorias orçadas sem contrato e fornecedores só cotados.
+- **`/orcamento`**: a tela de antes (categorias e linhas), fora do menu, aberta por "Editar
+  orçamento". `/fornecedores` leva a `/contratos`.
+- **API**: `vendors.quoted_cents` (migration que só acrescenta a coluna, com `CHECK`). A cotação
+  não entra em comprometido nem em relatório.
+- **Corrigido de passagem:** o aviso de excluir categoria dizia que fornecedores e pagamentos
+  impediam a exclusão; só contratos impedem.
+
+> [!note] Limite conhecido
+> A linha do orçamento não é ligada a um contrato, só a categoria é. Numa categoria que já tem
+> contrato, uma linha que nunca vai ter um (o bolo, dentro de Buffet) não aparece em "Sem
+> contrato": só no valor "livre" da ficha.
+
+Verificado em 29/12/2026:
+
+- **API**, numa pilha separada (`COMPOSE_PROJECT_NAME=budget-vendors`), sem mudança depois disso:
+  `bin/rails test` → `354 runs, 1286 assertions, 0 failures`; RuboCop (177 arquivos) e Brakeman
+  limpos; migration de ida e volta com `structure.sql` idêntico;
+- **Web**, já com as fichas: `pnpm typecheck`, `lint`, `test` (46 testes) e `build` passando.
+
+> [!warning] Não verificado: a tela nova no navegador
+> O João pediu para não fazer o teste no navegador. A única rodada feita com as fichas parou no
+> cadastro (30 s sem achar o campo), **antes** de chegar em `/contratos`, com o `build` rodando ao
+> mesmo tempo. Logo depois, a máquina estava lenta (`/api/v1/session` levou 17 s), o que aponta
+> para lentidão, mas isso não foi confirmado com uma segunda rodada. O `e2e/smoke.mjs` foi atualizado para a
+> página nova, mas essas verificações **nunca rodaram**, e não há capturas das fichas.
 
 ### Sessão de 18/12/2026: salário de cada noivo
 
@@ -198,7 +248,7 @@ O que existe (o mapa completo está em [sistema-implementado.md](sistema-impleme
   convidados e a área pública.
 - **Isolamento entre casamentos em três camadas**, a última no Postgres (RLS), com a aplicação
   conectando como um papel que não é superusuário.
-- **Web React** em `apps/web`: 17 telas, em português (a 17ª é o controle mensal, de 14/12).
+- **Web React** em `apps/web`: 16 telas, em português (Fornecedores entrou em Contratos em 29/12).
 - **CI** (`.github/workflows/ci.yml`), **imagens de produção** (`apps/api/Dockerfile.vercel`, `docker/`) e
   `compose.production.yaml`.
 - **Documentação:** README reescrito, ADRs 0002 a 0012, e as notas deste vault.
@@ -281,6 +331,10 @@ bit de executável ([erros da implementação](sistema-implementado.md#erros-da-
 Corrigido em `f438bca`; a execução seguinte passou inteira, API e web.
 
 ## Próximos passos
+
+- **Contratos no centro** (29/12, na `main`): o João abre `/contratos` e `/orcamento` em
+  produção, no computador e no celular, e diz se é isso. O e2e atualizado ainda precisa rodar
+  ([o que falta](#sessão-de-29122026-contratos-no-centro)).
 
 0. **Salário de cada noivo** (18/12, na `main`): o João e a Yanis informam cada um o seu em
    Controle mensal → Renda do mês → Alterar, e confirmam as
