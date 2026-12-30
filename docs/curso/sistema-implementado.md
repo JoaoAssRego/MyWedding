@@ -13,14 +13,17 @@ tags:
 Em 12/12/2026 o Claude implementou o roadmap inteiro do [README](../../README.md#roadmap), a
 pedido do João ([mudança de rota](00-plano-de-estudos.md#mudança-de-rota-12122026)). Esta nota
 é a ponte entre o código e o curso: para cada módulo, **onde está o exemplo** que a aula vai
-ler, estragar e estender. As decisões e os motivos estão nos [ADRs](../adr/), de 0002 a 0014.
+ler, estragar e estender. As decisões e os motivos estão nos [ADRs](../adr/), de 0002 a 0015.
 
 Em 14/12/2026 entraram duas coisas pedidas pelo João: **investimento separado da conta** e o
 **controle mensal** de gastos. Estão na seção [Contas, investimentos e controle mensal](#contas-investimentos-e-controle-mensal).
 Em 18/12/2026 a renda do controle mensal passou a ser **o salário de cada noivo mais as outras
 rendas** ([ADR 0013](../adr/0013-income-from-member-salaries.md)), na mesma seção.
 Em 29/12/2026 Contratos e Fornecedores viraram **uma página só, com o contrato no centro**, e o
-fornecedor ganhou um valor cotado ([ADR 0014](../adr/0014-one-page-for-budget-vendors-and-contracts.md)).
+fornecedor ganhou um valor cotado ([ADR 0015](../adr/0015-one-page-for-budget-vendors-and-contracts.md)).
+Em 29/12/2026 o Controle mensal virou um **calendário** e absorveu as telas de Parcelas, Pagamentos
+e Extratos ([ADR 0014](../adr/0014-the-month-counts-money-by-day.md)), na seção
+[Calendário financeiro](#calendário-financeiro).
 
 > [!tip] Como subir
 > `docker compose up -d`, depois `pnpm --dir apps/web dev`. O passo a passo, os comandos de
@@ -90,7 +93,7 @@ Caminhos a partir de `apps/web/src/`.
 | Formulário com dinheiro | `components/ui/form.tsx` (`MoneyInput`) e `lib/money.ts`, com teste em `lib/money.test.ts` |
 | A mesma regra em duas linguagens | `lib/schedule.ts` espelha `Money#split` e `Date#>>` do Ruby |
 | Funcionalidade nova sem mudar o banco | A entrada do contrato (`scheduleWithDownPayment` em `lib/schedule.ts`, campos em `components/ScheduleEditor.tsx`): a web monta a lista de parcelas e manda pelo caminho que a API já tinha (`installments`); a API continua conferindo a soma |
-| Formulário difícil | `pages/PaymentsPage.tsx`: um pagamento alocado em várias parcelas |
+| Formulário difícil | `components/PaymentDialog.tsx`: um pagamento alocado em várias parcelas |
 | Data sem fuso | `lib/dates.ts`: por que nunca `new Date("2027-01-10")` |
 
 ### Módulo 9 — Relatórios e dashboard
@@ -103,8 +106,8 @@ Caminhos a partir de `apps/web/src/`.
 | A projeção montada | `app/queries/reports/cash_flow.rb`, `dashboard.rb` |
 | Gráfico | `apps/web/src/components/CashFlowChart.tsx` (dois pontos da linha com rótulo: `balanceLabels`) |
 | Painel em grade, do celular ao monitor largo | `apps/web/src/pages/DashboardPage.tsx`: `grid` com `xl:col-span-2`, e a faixa do resumo (`Summary`) com *container query* (`@container`, `@2xl:grid-cols-5`) |
-| Largura por rota | `apps/web/src/components/AppShell.tsx`: o `main` é largo só no Painel |
-| Relatório montado em Ruby, não em SQL | `app/queries/reports/monthly.rb`: junta regra (`Bill`), exceção (`BillOccurrence`) e parcelas do mês |
+| Largura por rota | `apps/web/src/components/AppShell.tsx`: o `main` é largo só no Painel e no Controle mensal (`WIDE`) |
+| Relatório montado em Ruby, não em SQL | `app/queries/reports/monthly.rb`: junta regra (`Bill`), exceção (`BillOccurrence`), pagamentos e parcelas em aberto, pelo dia em que o dinheiro se move |
 | Gráfico de barras empilhadas | `apps/web/src/components/MonthlyOutlookChart.tsx` |
 
 ### Módulo 10 — Testes, CI e deploy
@@ -148,13 +151,31 @@ Entrou em 14/12/2026 ([ADR 0011](../adr/0011-investments-inside-accounts.md),
 | Recurso endereçado por um valor, não por id | `PUT /bills/:bill_id/occurrences/:month` em `config/routes.rb` e `bill_occurrences_controller.rb` |
 | Projeção sobre "posses" | `CashFlowProjection::Holding` em `app/domain/cash_flow_projection.rb`; montagem em `app/queries/reports/cash_flow.rb` |
 | Tela com muitos diálogos sobre a mesma lista | `apps/web/src/components/InvestmentsSection.tsx` |
-| Estado na URL | `?mes=2027-01` em `apps/web/src/pages/MonthlyPage.tsx` (`useSearchParams`) |
+| Estado na URL | `?dia=2027-01-15` em `apps/web/src/pages/monthly/MonthlyPage.tsx` (`useSearchParams`): trocar de mês entra no histórico, trocar de dia não |
 | Trocar de parâmetro sem piscar a tela | `keepPrevious` em `apps/web/src/lib/hooks.ts` |
 | Valor derivado no lugar de coluna | `Wedding#monthly_income_cents` em `app/models/wedding.rb`: soma os salários e as outras rendas; o relatório mensal nem percebeu a troca |
 | A mesma resposta, conforme quem pergunta | `Serialize.membership(membership, viewer:)` em `app/serializers/serialize.rb`: o salário só sai para quem administra |
 | Permissão por dono do registro, não só por papel | `monthly_salary_cents` no `members_controller.rb`: só a própria associação, e só de quem administra |
 | Regra entre duas colunas no banco | `memberships_salary_only_for_owners` em `db/structure.sql` (`role = 'owner' OR monthly_salary_cents IS NULL`) |
 | Renomear coluna com dado dentro | `db/migrate/20261218100000_add_salaries_to_memberships.rb`: tira o `CHECK`, renomeia, põe o `CHECK` novo |
+
+### Calendário financeiro
+
+Entrou em 29/12/2026 ([ADR 0014](../adr/0014-the-month-counts-money-by-day.md)). Serve de exemplo
+para os módulos 6, 7, 8 e 9.
+
+| Conceito | Onde ler |
+|---|---|
+| Mudar uma regra num lugar só | `app/queries/reports/monthly.rb`: totais, categorias, doze meses e Painel saem de `items_in`, das parcelas em aberto e dos pagamentos |
+| Não contar duas vezes | A parcela vale o que falta (`remaining_cents`); o pagamento, o que saiu. Teste: "an installment settled early leaves its due month" |
+| A API manda os fatos, a tela arruma | `Serialize.monthly` devolve listas; `apps/web/src/lib/calendar.ts` põe cada uma no seu dia |
+| União discriminada em TypeScript | `Entry` em `lib/calendar.ts`: o `kind` diz quais campos existem |
+| Lógica de tela testada sem tela | `lib/calendar.test.ts` |
+| Evitar N+1 pedindo menos | As sugestões do extrato só vêm para um dia (`GET /statement_lines?posted_on=`) |
+| `scope` com `includes` reaproveitado | `Payment.with_details` em `app/models/payment.rb` |
+| Um componente, dois tamanhos | `pages/monthly/MonthCalendar.tsx`: *container query* (`@xl:`) troca marcas por nome e valor |
+| Cor nunca sozinha | `pages/monthly/marks.tsx`: cor diz de quem é, cheio ou contorno diz se saiu, texto diz a situação |
+| Apagar tela sem quebrar link antigo | Redirecionamentos em `App.tsx` (`OldPaymentsLink`) |
 
 ## Erros da implementação
 

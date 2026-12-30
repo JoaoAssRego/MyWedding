@@ -1,4 +1,4 @@
-# What a vendor asked for the job, before any contract (docs/adr/0014).
+# What a vendor asked for the job, before any contract (docs/adr/0015).
 #
 # Optional, and never zero: "no quote yet" is NULL. It is not a commitment, so
 # no report adds it up.

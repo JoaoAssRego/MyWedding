@@ -36,7 +36,7 @@ function InstallmentStrip({ installments, today }: { installments: Installment[]
   );
 }
 
-function NextPayment({ contract, today }: { contract: Contract; today: string }) {
+function NextPayment({ contract, today, onPay }: { contract: Contract; today: string; onPay: (installment: Installment) => void }) {
   const next = nextInstallment(contract);
   if (!next) {
     return contract.outstanding_cents > 0 ? <p className="text-sm text-ink-soft">Sem parcelas em aberto</p> : <Badge tone="positive">Quitado</Badge>;
@@ -52,10 +52,12 @@ function NextPayment({ contract, today }: { contract: Contract; today: string })
           {state === "late" ? `Venceu em ${formatShortDate(next.due_on)}` : state === "today" ? "Vence hoje" : `Vence em ${formatShortDate(next.due_on)}`}
         </p>
       </div>
-      <Button asChild variant={state === "upcoming" ? "secondary" : "primary"}>
-        <Link to={`/pagamentos?installment_id=${next.id}`} aria-label={`Pagar a ${next.number}ª parcela de ${contract.vendor_name}`}>
-          Pagar
-        </Link>
+      <Button
+        variant={state === "upcoming" ? "secondary" : "primary"}
+        aria-label={`Pagar a ${next.number}ª parcela de ${contract.vendor_name}`}
+        onClick={() => onPay(next)}
+      >
+        Pagar
       </Button>
     </>
   );
@@ -72,11 +74,13 @@ export function ContractCard({
   contract,
   vendor,
   row,
+  onPay,
   onEditVendor,
 }: {
   contract: Contract;
   vendor?: Vendor;
   row?: BudgetRow;
+  onPay: (installment: Installment) => void;
   onEditVendor: (vendor: Vendor) => void;
 }) {
   const today = todayISO();
@@ -118,7 +122,7 @@ export function ContractCard({
           </div>
         </div>
         <div className="flex min-h-[4.25rem] flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-line px-5 py-3">
-          <NextPayment contract={contract} today={today} />
+          <NextPayment contract={contract} today={today} onPay={onPay} />
         </div>
         <p className="flex flex-wrap justify-between gap-x-4 gap-y-0.5 border-t border-line bg-paper px-5 py-2.5 text-xs text-ink-soft">
           <span className="tabular">

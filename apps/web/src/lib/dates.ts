@@ -8,6 +8,8 @@ const LONG_MONTHS = [
   "julho", "agosto", "setembro", "outubro", "novembro", "dezembro",
 ];
 
+const WEEKDAYS = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"];
+
 function parts(iso: string): [number, number, number] {
   const [year, month, day] = iso.slice(0, 10).split("-").map(Number);
   return [year ?? 0, month ?? 1, day ?? 1];
@@ -79,6 +81,30 @@ export function lastDayOfMonth(month: string): string {
   // Day 0 of the next month is the last day of this one; UTC keeps it a calendar computation.
   const day = new Date(Date.UTC(year, monthNumber, 0)).getUTCDate();
   return `${month}-${String(day).padStart(2, "0")}`;
+}
+
+/** "2027-01-31" + 1 -> "2027-02-01". */
+export function addDays(iso: string, count: number): string {
+  const [year, month, day] = parts(iso);
+  // UTC keeps it a calendar computation: no day of 23 or 25 hours.
+  return new Date(Date.UTC(year, month - 1, day + count)).toISOString().slice(0, 10);
+}
+
+/** 0 for Sunday, 6 for Saturday. */
+export function weekday(iso: string): number {
+  const [year, month, day] = parts(iso);
+  return new Date(Date.UTC(year, month - 1, day)).getUTCDay();
+}
+
+/** "2026-12-15" -> "terça, 15 de dezembro" */
+export function formatDayTitle(iso: string): string {
+  const [, month, day] = parts(iso);
+  return `${WEEKDAYS[weekday(iso)]}, ${day} de ${LONG_MONTHS[month - 1]}`;
+}
+
+/** Whether the text is a real calendar day written as "2027-01-10". */
+export function isCalendarDay(text: string): boolean {
+  return /^\d{4}-\d{2}-\d{2}$/.test(text) && !Number.isNaN(Date.parse(`${text}T00:00:00Z`)) && addDays(text, 0) === text;
 }
 
 /** Whole days from `from` to `to`; negative when `to` is in the past. */

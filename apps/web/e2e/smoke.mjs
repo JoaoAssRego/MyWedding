@@ -66,6 +66,17 @@ function yesterday() {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date(Date.now() - 86_400_000));
 }
 
+/** The chosen day, beside the calendar. */
+function panel(page) {
+  return page.getByRole("region", { name: "Dia selecionado" });
+}
+
+async function openStatements(page) {
+  await page.getByRole("button", { name: "Adicionar" }).click();
+  await page.getByRole("button", { name: /^Extratos do banco/ }).click();
+  await page.getByRole("dialog").getByRole("heading", { name: "Extratos do banco" }).waitFor();
+}
+
 async function shot(page, name) {
   await page.screenshot({ path: `${OUT}/${name}.png`, fullPage: true });
 }
@@ -140,7 +151,7 @@ async function newCouple(browser) {
     const card = page.getByRole("article", { name: "Sabores da Serra: Jantar para 100 convidados" });
     await card.getByText("0 de 3 parcelas pagas").waitFor();
     await card.getByText(/R\$\s3\.000,00 da 1ª parcela/).waitFor();
-    await card.getByRole("link", { name: "Pagar a 1ª parcela de Sabores da Serra" }).waitFor();
+    await card.getByRole("button", { name: "Pagar a 1ª parcela de Sabores da Serra" }).waitFor();
     await shot(page, "02b-contracts");
     await page.getByRole("button", { name: "Fechar contrato com Doces da Vila" }).click();
     dialog = page.getByRole("dialog");
@@ -177,13 +188,13 @@ async function newCouple(browser) {
   });
 
   await check("paying the first installment from its row marks it as paid", async () => {
-    await page.getByRole("link", { name: "Pagar" }).first().click();
+    await page.getByRole("button", { name: "Pagar" }).first().click();
     const dialog = page.getByRole("dialog");
     await dialog.getByText("R$ 3.000,00 em parcelas").waitFor();
     await shot(page, "03-payment-form");
     await dialog.getByRole("button", { name: "Registrar pagamento" }).click();
-    await page.getByText("Pagamento registrado.").waitFor();
-    await page.goto(contractUrl);
+    await page.getByText(/^Pagamento registrado em/).waitFor();
+    await dialog.waitFor({ state: "detached" });
     await page.locator("tbody tr").first().getByText("Paga", { exact: true }).waitFor();
     await page.getByText("R$ 6.000,00").first().waitFor();
   });
@@ -239,11 +250,13 @@ async function newCouple(browser) {
     await dialog.getByLabel("Valor esperado").fill("1800");
     await dialog.getByRole("button", { name: "Salvar" }).click();
     await page.getByText("Despesa cadastrada.").waitFor();
-    await page.getByRole("button", { name: "Pagar", exact: true }).click();
+    // It lands on its day, which is the one chosen on the calendar.
+    await page.getByRole("button", { name: /hoje: .*Aluguel, R\$\s1\.800,00, vence hoje/ }).waitFor();
+    await panel(page).getByRole("button", { name: "Pagar Aluguel" }).click();
     dialog = page.getByRole("dialog");
     await dialog.getByLabel(/Saiu de qual conta/).selectOption({ label: "Conta do casamento" });
     await dialog.getByRole("button", { name: "Marcar como paga" }).click();
-    await page.getByText("Despesa marcada como paga.").waitFor();
+    await page.getByText(/^Aluguel: paga em/).waitFor();
     await page.locator(".recharts-surface").first().waitFor();
     const report = await api(page, "GET", "/reports/monthly");
     if (report.totals.bills_cents !== 180000) throw new Error(`expected 180000 cents of bills, got ${report.totals.bills_cents}`);
@@ -253,21 +266,89 @@ async function newCouple(browser) {
   });
   await shot(page, "03c-monthly");
 
+  await check("the calendar shows the contract's payment on the day it was made, and the filter hides the house", async () => {
+    const day = page.getByRole("button", { name: /, hoje: / });
+    await day.and(page.locator('[aria-label*="Sabores da Serra, R$"]')).waitFor();
+    await page.getByRole("button", { name: "Casamento", exact: true }).click();
+    await panel(page).getByText("Aluguel", { exact: true }).waitFor({ state: "detached" });
+    await panel(page).getByText("Sabores da Serra", { exact: true }).waitFor();
+    await page.getByRole("button", { name: "Tudo", exact: true }).click();
+    await panel(page).getByText("Aluguel", { exact: true }).waitFor();
+  });
+
+  await check("a loose expense is recorded from the calendar, edited and deleted on its day", async () => {
+    await page.getByRole("button", { name: "Adicionar" }).click();
+    await page.getByRole("button", { name: /^Registrar pagamento/ }).click();
+    let dialog = page.getByRole("dialog");
+    await dialog.getByLabel("Valor", { exact: true }).fill("250");
+    await dialog.getByLabel(/^Descrição/).fill("Convites");
+    await dialog.getByRole("button", { name: "Registrar pagamento" }).click();
+    await page.getByText(/^Pagamento registrado em/).waitFor();
+    await panel(page).getByRole("button", { name: "Editar o pagamento de Convites" }).click();
+    dialog = page.getByRole("dialog");
+    await dialog.getByLabel("Valor", { exact: true }).fill("280");
+    await dialog.getByRole("button", { name: "Salvar" }).click();
+    await page.getByText("Pagamento atualizado.").waitFor();
+    await panel(page).getByText("R$ 280,00").waitFor();
+    await panel(page).getByRole("button", { name: "Excluir o pagamento de Convites" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Excluir" }).click();
+    await page.getByText("Pagamento excluído.").waitFor();
+    await panel(page).getByText("Convites", { exact: true }).waitFor({ state: "detached" });
+  });
+
+  await check("the month and the day live in the address: next month, a day, reload and Back", async () => {
+    const title = page.getByRole("region", { name: "Calendário" }).getByRole("heading");
+    const now = await title.textContent();
+    await page.getByRole("button", { name: "Próximo mês" }).click();
+    await page.waitForFunction((text) => document.querySelector('[aria-label="Calendário"] h2')?.textContent !== text, now);
+    const next = await title.textContent();
+    await page.getByRole("button", { name: /^\S+, 10 de / }).click();
+    await panel(page).getByRole("heading", { name: /, 10 de / }).waitFor();
+    await page.reload();
+    await panel(page).getByRole("heading", { name: /, 10 de / }).waitFor();
+    if ((await title.textContent()) !== next) throw new Error(`reload opened ${await title.textContent()}, not ${next}`);
+    await page.goBack();
+    await page.waitForFunction((text) => document.querySelector('[aria-label="Calendário"] h2')?.textContent === text, now);
+  });
+
   await check("a bank statement is imported and reconciled on screen", async () => {
     const today = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo" }).format(new Date());
     const csv = `Data;Descrição;Valor\n${today};PIX SABORES DA SERRA;-3000,00\n${today};TARIFA BANCARIA;-12,90\n`;
-    await page.goto(`${BASE}/extratos`);
+    await page.goto(`${BASE}/mensal`);
+    await openStatements(page);
     await page.locator('input[type="file"]').setInputFiles({ name: "extrato.csv", mimeType: "text/csv", buffer: Buffer.from(csv) });
     await page.getByRole("button", { name: "Importar extrato" }).click();
-    await page.getByRole("heading", { name: "Conciliar extrato" }).waitFor();
-    await page.getByText("PIX SABORES DA SERRA").waitFor();
+    // The window closes on the day of the first line; both are pending there.
+    await page.getByRole("dialog").waitFor({ state: "detached" });
+    await panel(page).getByText("PIX SABORES DA SERRA").waitFor();
+    await panel(page).getByRole("button", { name: "Conciliar", exact: true }).waitFor();
+    await page.getByText("2 linhas do banco a conciliar").waitFor();
     await shot(page, "03b-statement");
     // The payment made above is found by amount and date; the bank fee has no pair.
+    await openStatements(page);
     await page.getByRole("button", { name: "Conciliar automaticamente" }).click();
-    await page.getByText("PIX SABORES DA SERRA").waitFor({ state: "detached" });
-    await page.getByText("TARIFA BANCARIA").waitFor();
-    await page.getByRole("button", { name: "Ignorar" }).click();
-    await page.getByText("Nenhuma linha pendente").waitFor();
+    await page.getByText("1 linha conciliada automaticamente.").waitFor();
+    await shot(page, "03d-statements-window");
+    await page.getByRole("button", { name: "Fechar", exact: true }).click();
+    await panel(page).getByText("TARIFA BANCARIA").waitFor();
+    await panel(page).getByRole("button", { name: "Ignorar" }).click();
+    await page.getByText("Linha ignorada.").waitFor();
+    await page.getByText(/do banco a conciliar/).waitFor({ state: "detached" });
+    // What was decided can be undone from the same day.
+    await panel(page).getByText("2 linhas já resolvidas").click();
+    await panel(page).getByText("ligada a um pagamento").waitFor();
+  });
+
+  await check("the addresses of the old screens lead to the calendar", async () => {
+    for (const path of ["/parcelas", "/pagamentos"]) {
+      await page.goto(`${BASE}${path}`);
+      await page.getByRole("heading", { name: "Controle mensal", level: 1 }).waitFor();
+    }
+    await page.goto(`${BASE}/extratos/1`);
+    await page.getByRole("dialog").getByRole("heading", { name: "Extratos do banco" }).waitFor();
+    const open = (await api(page, "GET", "/installments?status=open"))[0];
+    await page.goto(`${BASE}/pagamentos?installment_id=${open.id}`);
+    await page.getByRole("dialog").getByText("R$ 3.000,00 em parcelas").waitFor();
   });
 
   await check("a file is attached to the contract through a presigned upload", async () => {
@@ -344,7 +425,6 @@ async function demoWedding(browser) {
 
   const contracts = await api(page, "GET", "/contracts").catch(() => []);
   const accounts = await api(page, "GET", "/accounts").catch(() => []);
-  const imports = await api(page, "GET", "/statement_imports").catch(() => []);
   // The account that has investments inside shows the most of its page.
   const account = accounts.find((item) => item.invested_cents > 0) ?? accounts[0];
   const screens = [
@@ -353,12 +433,8 @@ async function demoWedding(browser) {
     ["/contratos", "Contratos"],
     ["/orcamento", "Orçamento"],
     contracts[0] && [`/contratos/${contracts[0].id}`, contracts[0].vendor_name],
-    ["/parcelas", "Parcelas"],
-    ["/pagamentos", "Pagamentos"],
     ["/contas", "Contas"],
     account && [`/contas/${account.id}`, account.name],
-    ["/extratos", "Extratos"],
-    imports[0] && [`/extratos/${imports[0].id}`, "Conciliar extrato"],
     ["/convidados", "Convidados"],
     ["/historico", "Histórico"],
     ["/configuracoes", "Configurações"],

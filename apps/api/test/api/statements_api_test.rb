@@ -48,6 +48,17 @@ class StatementsApiTest < ActionDispatch::IntegrationTest
     assert_empty third["suggestions"]["account_entries"]
   end
 
+  test "the lines of one day, with their suggestions" do
+    upload
+
+    api_get "/statement_lines", posted_on: "2026-11-05"
+    assert_equal [ "PIX CASARAO" ], data.map { |line| line["description"] }
+    assert_equal [ @payment.id ], data.first["suggestions"]["payments"].map { |payment| payment["id"] }
+
+    api_get "/statement_lines", posted_on: "05/11/2026"
+    assert_response :bad_request
+  end
+
   test "uploading the same file again is a 409" do
     upload
     upload

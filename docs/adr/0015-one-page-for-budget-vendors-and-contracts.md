@@ -1,4 +1,4 @@
-# 14. The contract at the centre: one page for contracts and vendors
+# 15. The contract at the centre: one page for contracts and vendors
 
 - **Status:** accepted
 - **Date:** 2026-12-29
@@ -19,7 +19,7 @@ so a quote could not be set against the budget.
 ## Decision
 
 - **`/contratos` shows one card per contract**, ordered by the next due date: vendor and
-  contact, total, a bar cut into the installments, the next payment, and how the category
+  contact, total, a bar cut into the installments, the next payment, whose form opens right there, and how the category
   stands against its budget. The vendor list is gone, and `/fornecedores` redirects here.
 - **Planning stays on `/orcamento`**, reached from "Editar orçamento" on that page. It left the
   menu; the "Contratos" item stays highlighted there. `/contratos/:id` did not change.

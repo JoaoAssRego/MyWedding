@@ -3,6 +3,8 @@ import { useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { Attachments } from "@/components/Attachments";
 import { InstallmentStatusBadge } from "@/components/domain";
+import { DueDateDialog } from "@/components/DueDateDialog";
+import { PaymentDialog } from "@/components/PaymentDialog";
 import { initialSchedule, ScheduleEditor, schedulePayload, scheduleProblem } from "@/components/ScheduleEditor";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog, Modal, ModalActions } from "@/components/ui/dialog";
@@ -127,45 +129,13 @@ function RescheduleDialog({ contract, onClose }: { contract: Contract; onClose: 
   );
 }
 
-function DueDateDialog({ installment, onClose }: { installment: Installment; onClose: () => void }) {
-  const [dueOn, setDueOn] = useState(installment.due_on);
-  const save = useApiMutation(() => api.patch<Installment>(`/installments/${installment.id}`, { due_on: dueOn }), {
-    toastError: false,
-    success: "Vencimento alterado.",
-    onSuccess: onClose,
-  });
-
-  function submit(event: FormEvent) {
-    event.preventDefault();
-    save.mutate();
-  }
-
-  return (
-    <Modal open onOpenChange={onClose} title={`Vencimento da parcela ${installment.number}`} size="sm">
-      <form onSubmit={submit} className="space-y-4">
-        <Field label="Novo vencimento" error={fieldError(save.error, "due_on")}>
-          <Input type="date" required autoFocus value={dueOn} onChange={(event) => setDueOn(event.target.value)} />
-        </Field>
-        <FormError error={save.error} />
-        <ModalActions>
-          <Button variant="secondary" onClick={onClose}>
-            Cancelar
-          </Button>
-          <Button type="submit" disabled={save.isPending}>
-            Salvar
-          </Button>
-        </ModalActions>
-      </form>
-    </Modal>
-  );
-}
-
 export function ContractDetailPage() {
   const { id } = useParams();
   const navigate = useNavigate();
   const contract = useApiQuery<Contract>(["contracts", id], `/contracts/${id}`);
   const [dialog, setDialog] = useState<"edit" | "reschedule" | "delete" | null>(null);
   const [movingDue, setMovingDue] = useState<Installment | null>(null);
+  const [paying, setPaying] = useState<Installment | null>(null);
 
   const remove = useApiMutation(() => api.delete(`/contracts/${id}`), {
     success: "Contrato excluído.",
@@ -244,10 +214,8 @@ export function ContractDetailPage() {
                         <Td>
                           <div className="flex justify-end gap-1">
                             {installment.remaining_cents > 0 && (
-                              <Button asChild variant="ghost" size="sm">
-                                <Link to={`/pagamentos?installment_id=${installment.id}`}>
-                                  <Receipt /> Pagar
-                                </Link>
+                              <Button variant="ghost" size="sm" onClick={() => setPaying(installment)}>
+                                <Receipt /> Pagar
                               </Button>
                             )}
                             <Button variant="ghost" size="icon" aria-label={`Mudar o vencimento da parcela ${installment.number}`} onClick={() => setMovingDue(installment)}>
@@ -290,6 +258,7 @@ export function ContractDetailPage() {
         }}
       </QueryState>
 
+      {paying && <PaymentDialog preselectedId={paying.id} onClose={() => setPaying(null)} />}
       {movingDue && <DueDateDialog installment={movingDue} onClose={() => setMovingDue(null)} />}
     </>
   );

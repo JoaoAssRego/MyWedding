@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Link } from "react-router";
 import { ContractCard } from "@/components/ContractCard";
 import { NewContractDialog, type ContractStart } from "@/components/NewContractDialog";
+import { PaymentDialog } from "@/components/PaymentDialog";
 import { Uncontracted } from "@/components/Uncontracted";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/dialog";
@@ -32,6 +33,7 @@ export function ContractsPage() {
 
   const [contractDialog, setContractDialog] = useState<ContractStart | null>(null);
   const [vendorDialog, setVendorDialog] = useState<{ record?: Vendor } | null>(null);
+  const [payingId, setPayingId] = useState<number | null>(null);
   const [deleting, setDeleting] = useState<Vendor | null>(null);
   const remove = useApiMutation((vendor: Vendor) => api.delete(`/vendors/${vendor.id}`), {
     success: "Fornecedor excluído.",
@@ -120,6 +122,7 @@ export function ContractsPage() {
                   contract={contract}
                   vendor={vendorList.find((vendor) => vendor.id === contract.vendor_id)}
                   row={rows.find((row) => row.category_id === contract.category_id)}
+                  onPay={(installment) => setPayingId(installment.id)}
                   onEditVendor={(vendor) => setVendorDialog({ record: vendor })}
                 />
               ))}
@@ -138,6 +141,7 @@ export function ContractsPage() {
         </div>
       )}
 
+      {payingId !== null && <PaymentDialog preselectedId={payingId} onClose={() => setPayingId(null)} />}
       {vendorDialog && <VendorDialog editing={vendorDialog} categories={categoryList} onClose={() => setVendorDialog(null)} />}
       {contractDialog && (
         <NewContractDialog start={contractDialog} vendors={vendorList} categories={categoryList} onClose={() => setContractDialog(null)} />

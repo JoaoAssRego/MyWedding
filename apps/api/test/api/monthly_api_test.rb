@@ -65,6 +65,31 @@ class MonthlyApiTest < ActionDispatch::IntegrationTest
     assert_equal %w[pending pending], data["bills"].map { |bill| bill["status"] }
   end
 
+  test "the monthly report carries the payments, the open installments and the pending bank lines of the month" do
+    in_wedding(@wedding) do
+      account = create_account(name: "Conta corrente")
+      contract = create_contract(total_cents: 1_000_00, count: 1, first_due_on: Date.new(2027, 1, 20))
+      create_payment(account: account, amount_cents: 400_00, paid_on: Date.new(2027, 1, 12),
+        allocations: [ [ contract.installments.first, 400_00 ] ])
+      import = StatementImport.create!(account: account, filename: "extrato.csv", file_format: "csv")
+      StatementLine.create!(statement_import: import, account: account, posted_on: Date.new(2027, 1, 13),
+        amount_cents: -400_00, fingerprint: "1", description: "PIX")
+    end
+
+    api_get "/reports/monthly"
+
+    payment = data["payments"].sole
+    assert_equal [ "2027-01-12", 400_00, "Conta corrente", false ],
+      payment.values_at("paid_on", "amount_cents", "account_name", "reconciled")
+    assert_equal [ 1 ], payment["allocations"].map { |allocation| allocation["installment_number"] }
+    assert_equal [ 600_00 ], data["installments"].map { |installment| installment["remaining_cents"] }
+    line = data["statement_lines"].sole
+    assert_equal [ "2027-01-13", "PIX", "pending" ], line.values_at("posted_on", "description", "state")
+    assert_not line.key?("suggestions"), "the day asks for those, one day at a time"
+    assert_equal({ "count" => 1, "first_on" => "2027-01-13" }, data["pending_lines"])
+    assert_equal [], data["overdue"]
+  end
+
   test "a month that is not a month is a 400" do
     api_get "/reports/monthly", month: "2027-13"
 

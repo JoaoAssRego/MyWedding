@@ -106,7 +106,7 @@ function ThisMonth({ month }: { month: Dashboard["month"] }) {
         <p className="text-xs font-semibold tracking-wider text-ink-soft uppercase">Este mês</p>
         <h2 className="text-xl leading-tight text-balance">Gastos de {formatLongMonth(month.month)}</h2>
         <p className="text-sm text-ink-soft">
-          As despesas do mês e as parcelas do casamento que vencem nele, contra a renda.{" "}
+          O que já saiu e o que ainda vence neste mês, da casa e do casamento, contra a renda.{" "}
           <Link to="/mensal" className="whitespace-nowrap text-accent hover:underline">
             Abrir o controle mensal
           </Link>
@@ -118,7 +118,7 @@ function ThisMonth({ month }: { month: Dashboard["month"] }) {
             className={cell}
             label="Gasto esperado"
             value={formatCents(month.expected_cents)}
-            hint={`${formatWholeReais(month.bills_cents)} de despesas + ${formatWholeReais(month.wedding_cents)} do casamento`}
+            hint={`${formatWholeReais(month.bills_cents)} da casa + ${formatWholeReais(month.wedding_cents)} do casamento`}
           />
           <Stat
             className={cell}
@@ -165,7 +165,7 @@ function Alerts({ data, className }: { data: Dashboard; className?: string }) {
         title="Vencimentos"
         actions={
           <Button asChild variant="ghost" size="sm">
-            <Link to="/parcelas">Todas as parcelas</Link>
+            <Link to="/mensal">Ver no calendário</Link>
           </Button>
         }
       />
@@ -215,8 +215,8 @@ function Alerts({ data, className }: { data: Dashboard; className?: string }) {
       )}
       {hidden > 0 && (
         <p className="mt-auto border-t border-line px-5 py-3 text-sm">
-          <Link to="/parcelas" className="text-accent hover:underline">
-            {hidden === 1 ? "Mais 1 parcela" : `Mais ${hidden} parcelas`} na lista completa
+          <Link to="/mensal" className="text-accent hover:underline">
+            {hidden === 1 ? "Mais 1 parcela" : `Mais ${hidden} parcelas`} no calendário
           </Link>
         </p>
       )}
@@ -376,7 +376,7 @@ function SideCards({ data, className }: { data: Dashboard; className?: string })
           <p className="flex items-center gap-2 text-sm font-medium text-ink-soft">
             <FileSpreadsheet className="size-4" /> Extratos
           </p>
-          <Link to="/extratos" className="text-sm text-accent hover:underline">
+          <Link to="/mensal?abrir=extratos" className="text-sm text-accent hover:underline">
             Abrir
           </Link>
         </div>

@@ -1,11 +1,8 @@
 module Api
   module V1
     class PaymentsController < BaseController
-      INCLUDES = [ :account, :vendor, :category, :statement_line,
-        { payment_allocations: { installment: { contract: :vendor } } } ].freeze
-
       def index
-        payments = Payment.includes(INCLUDES).order(paid_on: :desc, id: :desc)
+        payments = Payment.with_details.order(paid_on: :desc, id: :desc)
         payments = payments.where(account_id: params[:account_id]) if params[:account_id].present?
         if (from = parse_date_param(:paid_from))
           payments = payments.where(paid_on: from..)
@@ -61,7 +58,7 @@ module Api
       end
 
       def render_payment(payment, status: :ok)
-        render_data(Serialize.payment(Payment.includes(INCLUDES).find(payment.id)), status: status)
+        render_data(Serialize.payment(Payment.with_details.find(payment.id)), status: status)
       end
     end
   end

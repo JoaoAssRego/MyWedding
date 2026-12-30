@@ -467,15 +467,20 @@ export interface MonthlyReport {
   today: string;
   income_cents: number | null;
   totals: MonthlyTotals;
-  /** Largest first; "wedding" is the installments of the month. */
+  /** Largest first; "wedding" is its payments plus what is still open. */
   categories: { category: BillCategory | "wedding"; expected_cents: number; paid_cents: number }[];
-  /** What stayed open in the months before the current one. */
-  overdue: {
-    bills: { month: string; count: number; cents: number }[];
-    installments: { count: number; cents: number };
-  };
+  /** What is past its due date and still open, by due day, whatever the month on screen. */
+  overdue: { due_on: string; names: string[]; cents: number }[];
+  /** Bank lines waiting for a decision, in every month. */
+  pending_lines: { count: number; first_on: string | null };
   /** Twelve months from the current one. */
   outlook: MonthlyOutlookMonth[];
+  /** Paid in the month, or due in it and not paid. */
   bills: BillItem[];
+  /** Due in the month with something still to pay; they count for remaining_cents. */
   installments: Installment[];
+  /** Made in the month, whatever they settle. */
+  payments: Payment[];
+  /** Pending, without suggestions: the day asks for those. */
+  statement_lines: StatementLine[];
 }

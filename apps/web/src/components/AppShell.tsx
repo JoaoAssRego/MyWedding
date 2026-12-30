@@ -1,18 +1,15 @@
 import * as RadixDialog from "@radix-ui/react-dialog";
 import { useQueryClient } from "@tanstack/react-query";
 import {
-  CalendarClock,
-  FileSpreadsheet,
+  CalendarDays,
   FileText,
   History,
   Landmark,
   LayoutDashboard,
   LogOut,
   Menu,
-  Receipt,
   Settings,
   Users,
-  Wallet,
   X,
   type LucideIcon,
 } from "lucide-react";
@@ -38,22 +35,19 @@ const NAV: { heading: string; items: NavItem[] }[] = [
     heading: "Visão geral",
     items: [
       { to: "/", label: "Painel", icon: LayoutDashboard },
-      { to: "/mensal", label: "Controle mensal", icon: Wallet },
+      { to: "/mensal", label: "Controle mensal", icon: CalendarDays },
     ],
   },
   {
     heading: "Compromissos",
     items: [
       { to: "/contratos", label: "Contratos", icon: FileText, also: "/orcamento" },
-      { to: "/parcelas", label: "Parcelas", icon: CalendarClock },
     ],
   },
   {
     heading: "Dinheiro",
     items: [
-      { to: "/pagamentos", label: "Pagamentos", icon: Receipt },
       { to: "/contas", label: "Contas", icon: Landmark },
-      { to: "/extratos", label: "Extratos", icon: FileSpreadsheet },
     ],
   },
   {
@@ -65,6 +59,9 @@ const NAV: { heading: string; items: NavItem[] }[] = [
     ],
   },
 ];
+
+/** Pages that are a grid, not a column. */
+const WIDE = ["/", "/mensal"];
 
 function Brand() {
   return (
@@ -212,8 +209,8 @@ export function AppShell({ children }: { children: ReactNode }) {
         </RadixDialog.Root>
       </header>
 
-      {/* The dashboard is a grid of panels and uses a wide screen; lists and forms read better in a narrower column. */}
-      <main className={cn("mx-auto px-4 py-6 sm:px-8 sm:py-8", pathname === "/" ? "max-w-[92.5rem]" : "max-w-6xl")}>{children}</main>
+      {/* The dashboard and the calendar use a wide screen; lists and forms read better in a narrower column. */}
+      <main className={cn("mx-auto px-4 py-6 sm:px-8 sm:py-8", WIDE.includes(pathname) ? "max-w-[92.5rem]" : "max-w-6xl")}>{children}</main>
     </div>
   );
 }
